@@ -1,0 +1,209 @@
+  // ---------- Frames ----------
+  const SCREENS = [];
+  const add = (part, id, title, html, notes) => SCREENS.push({ part, id, title, html, notes });
+  const list = (kind, o = {}, f = {}) => frame({ tab: kind, page: listPage(kind, { user: f.user, ...o }), ...f });
+  const obj = (o, view, opts = {}, f = {}) => frame({ tab: o === "web" ? "web" : o === "secret" ? "secret" : o === "crashy" ? "crashy" : "sidecar", page: objPage(o, view, { user: f.user, ...opts }), paneOpts: { sel: o === "web" ? "deploy" : o === "secret" ? "secrets" : "pods" }, ...f });
+
+  // 1 Connect
+  add("connect", "p-sheet", "Add a connection · a pasted kubeconfig lists its contexts (exec plugins off)",
+    () => frame({ page: listPage("pods", {}), overlay: profileSheet() }),
+    [["Profile", "<p>§8.1: one kubeconfig per profile, kept as a secret on the server. <code>k8s.kubeconfig.inspect</code> parses it without connecting and lists each context with its cluster, server, user, namespace and how it signs in.</p>"],
+     ["Exec plugin", "<p>prod-eks signs in by running <code>aws</code>. With <i>Allow exec plugins</i> off (the default, OQ 7), the row says connecting will fail and names the program; the profile still saves.</p>"],
+     ["Reached from", "<p>Drawn as the connection tree's field (DOC-29, TSK-210, not merged yet). Until DOC-29 lands it is the DOC-23 route Select; OQ 70.</p>"]]);
+  add("connect", "p-exec", "Add a connection · Allow exec plugins turned on",
+    () => frame({ page: listPage("pods", {}), overlay: profileSheet({ exec: true }) }),
+    [["Warning", "<p>Turning the switch on names the program and where it runs. The program is looked up on Mightyconsole's server, not in the browser.</p>"]]);
+  add("connect", "p-tree", "The tree · a profile with three contexts, k3s-lab connected, namespace lab",
+    () => list("pods", {}),
+    [["Tree", "<p>§8.2: the profile row carries the mark; each context is a child with its own dot (connected, not connected, failed). Under a connected context: the namespace Select, then Workloads, Network, Config, Storage, Cluster, Custom resources.</p>"],
+     ["No counts", "<p>The groups carry no counts: discovery does not give them, and listing every kind to count it would be a request per kind. OQ 71.</p>"],
+     ["prod-eks", "<p>Failed with a lock: its exec plugin is off. Opening it shows the reason (States).</p>"]]);
+
+  // 2 Lists
+  add("lists", "l-pods", "Pods in lab · live, a row the watch just changed flashes, three selected",
+    () => list("pods", { sel: ["web-6d8f9c7b5-2xkqp", "web-6d8f9c7b5-7hzlm", "web-6d8f9c7b5-q9wtn"], flash: "crashy-5c7d9f8b6-lmn4x" }),
+    [["Columns", "<p>The server's printer columns (Table API), the same as <code>kubectl get pods</code>: Name, Ready, Status, Restarts, Age. Wide adds the columns kubectl shows with <code>-o wide</code> (OQ 72).</p>"],
+     ["Live", "<p><code>k8s.resources.watch</code> keeps the rows current; crashy's row flashes because its restart count changed (no flash with reduced motion).</p>"],
+     ["Selection", "<p>Checkboxes select; Delete… acts on the selection (Delete, below).</p>"]]);
+  add("lists", "l-selectors", "Pods · a label selector, the Wide columns",
+    () => list("pods", { label: "app=web", wide: true }),
+    [["Selectors", "<p>Label and field selectors go to the server with the list and the watch; the name search filters the loaded rows in the browser.</p>"]]);
+  add("lists", "l-all", "Deployments in all namespaces · Namespace column, row menu, Resynced",
+    () => list("deploys", { ns: "*", hover: "web", menu: "web", resync: true }, { paneOpts: { sel: "deploy", ns: "*" } }),
+    [["All namespaces", "<p>The namespace Select's first item. The Namespace column comes first.</p>"],
+     ["Resynced", "<p>After a 410 Gone the server lists again and sends one RESYNC with every row; the note says so and can be dismissed.</p>"],
+     ["Row menu", "<p>Open, Open YAML, Scale…, Restart…, Copy name, Delete… — the actions of §8.4 the kind allows.</p>"]]);
+  add("lists", "l-crd", "A custom resource · Widgets of lab.example.com, pinned, with their printer columns",
+    () => list("widgets", {}, { paneOpts: { sel: "widgets", crd: true } }),
+    [["Discovery", "<p>Custom resources come from discovery, grouped by API group; pinned ones (<code>extras.pinnedResources</code>) come first with a star. Columns from the CRD's <code>additionalPrinterColumns</code>.</p>"]]);
+
+  // 3 Object
+  add("object", "o-deploy", "Deployment web · Overview",
+    () => obj("web", "Overview"),
+    [["Overview", "<p>§8.3: replicas desired, ready, updated, available; strategy; selector; metadata with labels and annotations as tags; conditions; its pods (links).</p>"],
+     ["Actions", "<p>Scale…, Restart…, Delete… in the header, as Docker's container tab puts its own.</p>"]]);
+  add("object", "o-pod", "Pod sidecar-demo · Overview with two containers",
+    () => obj("sidecar", "Overview"),
+    [["Pod", "<p>Containers with image, state, ready, restarts and ports, each with Logs and Terminal; node, IPs, QoS; the owner reference links to its ReplicaSet.</p>"]]);
+  add("object", "o-yaml", "YAML · read only, without managedFields",
+    () => obj("web", "YAML"),
+    [["YAML", "<p>Monaco (YAML) of the live object; the server sends JSON, the browser prints YAML. It follows the live object until Edit.</p>"]]);
+  add("object", "o-events", "Events of crashy's pod",
+    () => obj("crashy", "Events"),
+    [["Events", "<p><code>k8s.events.forObject</code>: type, reason, message, count, first and last seen.</p>"]]);
+
+  // 4 Edit and apply
+  add("apply", "y-edit", "YAML · editing (replicas 5, image nginx:1.27.3)",
+    () => obj("web", "YAML", { yaml: "edit" }),
+    [["Edit", "<p>Edit makes the editor writable. Dry run and review… sends a server-side apply with <code>dryRun</code>.</p>"]]);
+  add("apply", "y-diff", "YAML · the dry run's diff, then Apply",
+    () => obj("web", "YAML", { yaml: "diff" }),
+    [["Diff", "<p>Monaco's diff editor: live on the left, the dry run's result on the right. Fields the server always changes are left out (OQ 73).</p>"]]);
+  add("apply", "y-conflict", "YAML · a field-manager conflict, with Force",
+    () => obj("web", "YAML", { yaml: "conflict" }),
+    [["Conflict", "<p>The apply names the managers that own the fields. Force takes them over (<code>force: true</code>); Apply stays off until a choice is made.</p>"]]);
+  add("apply", "a-error", "Apply tab · several documents, a parse error marked before any call",
+    () => frame({ tab: "apply", page: applyPage({ err: true }), tabs: ["pods", "web", "apply"] }),
+    [["Apply tab", "<p>An empty YAML editor opened from the context's menu or the palette (<code>k8s.apply</code>). Documents are parsed in the browser (<code>yaml</code>); a document that does not parse is marked and nothing is sent.</p>"]]);
+  add("apply", "a-result", "Apply tab · a result per document",
+    () => frame({ tab: "apply", page: applyPage({ result: true }), tabs: ["pods", "web", "apply"] }),
+    [["Result", "<p>Created, configured, unchanged or an error per document. Apply is off until a dry run has run on the current text.</p>"]]);
+
+  // 5 Actions
+  add("actions", "x-scale", "Scale web · a popover with the replicas",
+    () => obj("web", "Overview", {}, { overlay: scalePop() }),
+    [["Scale", "<p>§8.4: a NumberInput, Write, runs at once (no confirmation) and shows a Toast.</p>"]]);
+  add("actions", "x-scaled", "Scale web · done: 5 desired, the new pods starting, a Toast",
+    () => obj("web", "Overview", { scaled: true }, { overlay: toast(t("Scaled web to 5 replicas")) }),
+    [["After", "<p>The watch brings the new pods in as they start.</p>"]]);
+  add("actions", "x-restart", "Restart web · a plain confirmation",
+    () => obj("web", "Overview", {}, { overlay: restartDlg() }),
+    [["Restart", "<p>Write, confirmed with a plain dialog (§8.4). The dialog follows the Byterygon rule of TSK-206: header, body divider, footer on the canvas.</p>"]]);
+  add("actions", "x-delete", "Delete 3 pods · the destroy confirmation with the propagation",
+    () => list("pods", { sel: ["web-6d8f9c7b5-2xkqp", "web-6d8f9c7b5-7hzlm", "web-6d8f9c7b5-q9wtn"] }, { overlay: deleteDlg() }),
+    [["Delete", "<p>Destructive: the confirmation of DOC-25 names the tool, profile, context, server, user and the objects. Background by default; Foreground and Orphan selectable.</p>"]]);
+  add("actions", "x-delete-ns", "Delete namespace lab · the typed name",
+    () => list("pods", {}, { overlay: deleteDlg({ ns: true }) }),
+    [["Typed name", "<p>Namespaces, PersistentVolumes and claims, CRDs and nodes also ask to type the name.</p>"]]);
+
+  // 6 Pods: logs and terminal
+  add("pod", "g-logs", "Logs of sidecar-demo · container app, following",
+    () => obj("sidecar", "Logs"),
+    [["LogViewer", "<p>The LogViewer of <code>packages/ui</code> (built for Docker). Differences from Docker's: a container Select instead of stdout/stderr, Previous, and tail 100, 1,000, 10,000, all.</p>"]]);
+  add("pod", "g-previous", "Logs of crashy · the previous container",
+    () => obj("crashy", "Logs", { previous: true }),
+    [["Previous", "<p>The logs of the container that crashed before this restart, with how it ended. Without one: \"No previous container\".</p>"]]);
+  add("pod", "g-waiting", "Logs of crashy · the container is not running yet",
+    () => obj("crashy", "Logs", { waiting: true }),
+    [["Waiting", "<p>Retries every 2 s and starts as soon as the container runs; a button goes to the previous container's logs.</p>"]]);
+  add("pod", "g-term", "Terminal in sidecar-demo · container app",
+    () => obj("sidecar", "Terminal", { state: "on" }),
+    [["Terminal", "<p>The Terminal of <code>packages/ui</code> on <code>k8s.pods.exec</code>: container Select and Command (bash if present, else sh); no user or working directory, which exec does not have. Resizes with the window.</p>"]]);
+  add("pod", "g-ended", "Terminal · the session ended with its exit code",
+    () => obj("sidecar", "Terminal", { state: "ended" }),
+    [["Ended", "<p>The exit code and Reconnect.</p>"]]);
+  add("pod", "g-forbidden", "Terminal · the cluster refuses exec (RBAC)",
+    () => obj("sidecar", "Terminal", { state: "deny" }),
+    [["Forbidden", "<p>The refusal of the cluster, worded apart from a refusal of Mightyconsole (Roles below).</p>"]]);
+
+  // 7 Secrets
+  add("secrets", "s-hidden", "Secret db-credentials · values hidden",
+    () => obj("secret", "Data"),
+    [["Hidden", "<p>Key names and sizes only: list and get redact <code>data</code> and <code>stringData</code> on the server.</p>"]]);
+  add("secrets", "s-revealed", "Secret db-credentials · revealed: text and hex",
+    () => obj("secret", "Data", { revealed: true }),
+    [["Reveal", "<p><code>k8s.secrets.reveal</code> (<code>k8s.secrets.read</code>, admins by default) decodes the base64; text when it is UTF-8, hex otherwise. It is a sensitive read: recorded in the audit log.</p>"]]);
+
+  // 8 Roles and states
+  add("states", "r-viewer", "Dan, viewer · Scale, Restart, Delete and Edit off with the reason",
+    () => obj("web", "Overview", {}, { user: "dan" }),
+    [["Viewer", "<p>k8s.read only. Each button names the permission it needs on hover (k8s.write, k8s.destroy).</p>"]]);
+  add("states", "r-noexec", "Dan, viewer · no k8s.exec",
+    () => obj("sidecar", "Terminal", { state: "deny" }, { user: "dan" }),
+    [["Mightyconsole refuses", "<p>Before any call to the cluster: Dan has no k8s.exec.</p>"]]);
+  add("states", "r-noreveal", "Bob, operator · Reveal off without k8s.secrets.read",
+    () => obj("secret", "Data", {}, { user: "bob" }),
+    [["Operator", "<p>Reads, writes and execs, but does not reveal secrets or delete.</p>"]]);
+  add("states", "st-loading", "States · connecting and listing", () => frame({ page: statePage("loading") }),
+    [["Loading", "<p>Skeleton rows while <code>k8s.connect</code> and the first list run.</p>"]]);
+  add("states", "st-tls", "States · the API server's certificate is not trusted", () => frame({ page: statePage("tls"), state: "Disconnected", paneOpts: { state: "err" } }),
+    [["Connect error", "<p>The error kube-rs gives, in words, with Retry and Edit connection.</p>"]]);
+  add("states", "st-exec", "States · prod-eks needs an exec plugin that is off", () => frame({ tab: "prod", page: statePage("exec"), state: "Disconnected", ctx: "prod-eks", paneOpts: { state: "exec" } }),
+    [["Exec plugin", "<p>Acceptance: \"an exec plugin is refused with the program named while the profile switch is off\".</p>"]]);
+  add("states", "st-rbac", "States · the cluster refuses to list (Forbidden)", () => frame({ page: statePage("rbac"), paneOpts: { sel: "secrets", ns: "kube-system" } }),
+    [["Forbidden", "<p>The verb and resource RBAC denied, and the user the cluster saw.</p>"]]);
+  add("states", "st-noperm", "States · no k8s.read on the profile (Finn)", () => frame({ user: "finn", page: statePage("noperm"), state: "Disconnected", paneOpts: { state: "off" } }),
+    [["No permission", "<p>As other tools: the refusal with Copy access request.</p>"]]);
+
+  // ---------- Review sheet ----------
+  const PARTS = [
+    ["connect", "1 · Connect", "A kubeconfig per profile, a context per connection"],
+    ["lists", "2 · Resource lists", "kubectl's columns for every kind, live through the watch"],
+    ["object", "3 · Object tab", "Overview, YAML and Events of one object"],
+    ["apply", "4 · Edit and apply", "Server-side apply, always after a dry run"],
+    ["actions", "5 · Scale, restart, delete", "Write actions run at once; destructive ones are confirmed"],
+    ["pod", "6 · Logs and terminal", "The LogViewer and the Terminal of packages/ui on a pod"],
+    ["secrets", "7 · Secrets", "Hidden until revealed, and the reveal is audited"],
+    ["states", "8 · Roles and states", "What a viewer and an operator see; loading, errors, refusals"],
+  ];
+  const params = new URLSearchParams(location.search);
+  const read = (k, d) => { try { return localStorage.getItem("tsk82k8s-" + k) ?? d; } catch { return d; } };
+  const write = (k, v) => { try { localStorage.setItem("tsk82k8s-" + k, v); } catch { /* storage off */ } };
+  const state = { theme: params.get("theme") ?? read("theme", "auto"), density: params.get("density") ?? read("density", "comfortable"), lang: params.get("lang") ?? read("lang", "en") };
+  const solo = params.get("solo");
+
+  function render() {
+    LANG = state.lang === "vi" ? "vi" : "en";
+    MISSING.clear();
+    const host = document.getElementById("parts");
+    host.innerHTML = PARTS.map(([k, eyebrow, lead]) => {
+      const items = SCREENS.filter((s) => s.part === k && (!solo || s.id === solo));
+      if (solo && !items.length) return "";
+      return `<section class="part${solo ? " solo-host" : ""}" id="part-${k}">${solo ? "" : `<div class="part-head"><p class="eyebrow">${eyebrow}</p><h2 class="s">${lead}</h2></div>`}
+        ${items.map((s) => `<figure class="screen${solo ? " solo-host" : ""}" id="${s.id}">${solo ? "" : `<figcaption class="screen-head"><h3 class="s">${s.title}</h3><code>?solo=${s.id}</code></figcaption>`}<div class="frame-wrap"><div class="frame-scale">${s.html()}</div></div>${solo ? "" : `<div class="notes">${s.notes.map(([h, b]) => `<div><h4>${h}</h4>${b}</div>`).join("")}</div>`}</figure>`).join("")}</section>`;
+    }).join("");
+    if (solo) document.querySelectorAll(".sheet > section.part.solo-host").forEach((e) => (e.style.display = "block"));
+    document.getElementById("toc").innerHTML = PARTS.map(([k, eyebrow]) => `<a href="#part-${k}">${eyebrow}</a>`).join("") + '<a href="#questions">Open questions</a>';
+    // Self-check for the translation: every string a frame drew in Vietnamese has an entry.
+    if (LANG === "vi" && MISSING.size) console.warn("kubernetes mockup: no Vietnamese for", JSON.stringify([...MISSING]));
+    apply();
+  }
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  function resolvedTheme() {
+    if (state.theme !== "auto") return state.theme;
+    const root = document.documentElement.getAttribute("data-theme");
+    return root === "dark" || root === "light" ? root : mq.matches ? "dark" : "light";
+  }
+  function apply() {
+    const theme = resolvedTheme();
+    document.querySelectorAll("[data-frame]").forEach((f) => {
+      f.setAttribute("data-theme", theme);
+      f.setAttribute("data-density", state.density);
+      f.querySelectorAll("[data-theme-label]").forEach((e) => (e.textContent = t(theme === "dark" ? "Dark" : "Light")));
+      f.querySelectorAll("[data-density-label]").forEach((e) => (e.textContent = t(state.density === "compact" ? "Compact" : "Comfortable")));
+    });
+    document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(state[seg.dataset.ctl] === b.dataset.v))));
+    fit();
+  }
+  function fit() {
+    document.querySelectorAll(".frame-wrap").forEach((w) => {
+      const s = solo ? 1 : Math.min(1, w.clientWidth / 1440);
+      w.firstElementChild.style.transform = `scale(${s})`;
+      w.style.height = 900 * s + "px";
+    });
+  }
+  document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    state[seg.dataset.ctl] = b.dataset.v;
+    write(seg.dataset.ctl, b.dataset.v);
+    if (seg.dataset.ctl === "lang") render(); else apply();
+  }));
+
+  if (solo) document.body.classList.add("solo");
+  mq.addEventListener("change", apply);
+  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("resize", fit);
+  render();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+})();

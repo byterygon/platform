@@ -25,6 +25,7 @@ here is built or tested by CI (`docs/mockups/**` is in `NO_TARGETS` of
 | `mightyconsole/workspaces` | Workspaces: sidebar sections and folders, workspace settings, access by assignment, Users and roles (Groups, Workspaces), moving owners | TSK-168; DOC-27 | Approved 2026-12-01 (PR #288, d8cf40f) | `?solo=<id>&theme=&density=` |
 | `mightyconsole/workspaces-model` | The workspace model explained (Vietnamese): roles, assignments, who does what, why it is safe | TSK-168; DOC-27 | Approved 2026-12-01 with the mockup | anchors `#s-formula` … `#s-q` |
 | `mightyconsole/nats-monitor` | The NATS monitor: Monitor tab (KPI strip, tree grid, sparklines), Health rules, Events, Dead letters, Deliver again, states; English and Vietnamese | TSK-187; DOC-28 §3.2, 3.5 to 3.8 | Approved 2026-12-02 (PR #302) | `?solo=<id>&theme=&density=&lang=en\|vi` |
+| `mightyconsole/kubernetes` | Kubernetes: the profile sheet with contexts, the tree, live resource lists, the object tab (Overview, YAML, Events), dry run, diff and apply, scale, restart, delete, logs, the terminal, secrets, roles and states; English and Vietnamese | TSK-82; DOC-21 §8, Open questions 70 to 83 | In review (PR #333) | `?solo=<id>&theme=&density=&lang=en\|vi` |
 | `mightyconsole/combined.json` | The all-in-one page: shell-and-tools with the other three as sections 12 to 14, each in its own iframe | TSK-185 | Artifact v21 with section 14 now the workspaces round (TSK-168, not republished) | |
 
 Each folder's `mockup.json` holds the same facts, the artifact it was published as, and the order of
