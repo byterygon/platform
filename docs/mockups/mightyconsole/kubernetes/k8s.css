@@ -1,0 +1,91 @@
+<style>
+/* The Kubernetes tool's own parts, on the same --by-* roles as page.css and monitor.css (taken from the NATS monitor mockup). */
+/* Dialogs follow the Byterygon rule of TSK-206: header, a divider above the body, the footer on bg-canvas. */
+.mc .dlg.sx { padding: 0; gap: 0; overflow: hidden; }
+.mc .dlg.sx > .dhd { display: flex; flex-direction: column; gap: var(--by-space-stack-xs); padding: var(--by-space-inset-lg) var(--by-space-inset-lg) var(--by-space-stack-md); }
+.mc .dlg.sx > .dbd { display: flex; flex-direction: column; gap: var(--by-space-stack-md); padding: var(--by-space-stack-md) var(--by-space-inset-lg) var(--by-space-inset-lg); border-top: 1px solid var(--by-color-border-subtle); }
+.mc .dlg.sx > .df { padding: var(--by-space-inset-md) var(--by-space-inset-lg); background: var(--by-color-bg-canvas); border-top: 1px solid var(--by-color-border-subtle); }
+.mc .dlg.mid { top: 16%; }
+/* The tree: a context's status dot, the namespace Select under a connected context, a group heading. */
+.mc .m-row .cdot { width: 8px; height: 8px; border-radius: var(--by-radius-full); flex-shrink: 0; background: transparent; border: 1px solid var(--by-color-border-strong); }
+.mc .m-row .cdot.on { background: var(--by-color-status-success-solid); border-color: transparent; }
+.mc .m-row .cdot.bad { background: var(--by-color-status-danger-solid); border-color: transparent; }
+.mc .m-row .nssel { flex: 1; display: flex; align-items: center; gap: var(--by-space-inline-sm); height: var(--by-size-control-sm); padding: 0 var(--by-space-inline-sm); border: 1px solid var(--by-color-border-default); border-radius: var(--by-radius-md); background: var(--by-color-bg-surface); min-width: 0; }
+.mc .m-row .nssel .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mc .m-row .nssel .lb { color: var(--by-color-fg-muted); }
+.mc .m-row .star { color: var(--by-color-fg-muted); width: 12px; height: 12px; }
+/* Lists: a row the watch just changed flashes (reduced motion: none); a context strip above the page. */
+.mc .mg tr.flash td { background: var(--by-color-status-info-bg); transition: background var(--by-motion-duration-slow) var(--by-motion-easing-decelerate-mid); }
+@media (prefers-reduced-motion: reduce) { .mc .mg tr.flash td { background: transparent; } }
+.mc .mg tr.del td { color: var(--by-color-fg-subtle); text-decoration: line-through; }
+.mc .ctxs { display: inline-flex; align-items: center; gap: var(--by-space-inline-sm); color: var(--by-color-fg-muted); }
+.mc .ctxs b { color: var(--by-color-fg-default); font-weight: var(--by-font-weight-semibold); }
+.mc .sels { display: flex; gap: var(--by-space-inline-md); align-items: center; flex-wrap: wrap; }
+.mc .sels .in { width: 240px; }
+.mc .live { display: inline-flex; align-items: center; gap: var(--by-space-inline-sm); color: var(--by-color-fg-muted); font-size: var(--by-text-caption-1-size); }
+.mc .live .dot { width: 8px; height: 8px; }
+/* Phase words: Running, Pending, CrashLoopBackOff, Completed. */
+.mc .ph-ok { color: var(--by-color-status-success-fg); }
+.mc .ph-warn { color: var(--by-color-status-warning-fg); }
+.mc .ph-bad { color: var(--by-color-status-danger-fg); font-weight: var(--by-font-weight-semibold); }
+.mc .ph-neu { color: var(--by-color-fg-muted); }
+/* Object Overview: two columns of sections. */
+.mc .ov { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--by-space-stack-lg) var(--by-space-inset-xl, 32px); padding: var(--by-space-stack-md) var(--by-space-inset-lg); align-content: start; overflow: hidden; }
+.mc .ov .full { grid-column: 1 / -1; }
+.mc .ov .tbl th, .mc .ov .tbl td { padding-inline: var(--by-space-inline-sm); }
+.mc .ov h4 { margin: 0 0 var(--by-space-stack-sm); font-size: var(--by-text-body-1-size); font-weight: var(--by-font-weight-semibold); display: flex; align-items: center; gap: var(--by-space-inline-sm); }
+.mc .ov h4 .n { font-weight: var(--by-font-weight-regular); color: var(--by-color-fg-muted); }
+.mc .reps { display: flex; gap: var(--by-space-inline-xl); }
+.mc .reps div { display: flex; flex-direction: column; gap: var(--by-space-stack-xs); }
+.mc .reps .v { font-size: var(--by-text-subtitle-2-size); line-height: var(--by-text-subtitle-2-leading); font-weight: var(--by-font-weight-semibold); }
+.mc .reps .l { font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); }
+/* YAML in Monaco: the editor fills the page; the diff editor shows two of them. */
+.mc .ed { flex: 1; min-height: 0; display: flex; gap: 0; padding: var(--by-space-stack-sm) var(--by-space-inset-lg) var(--by-space-inset-md); }
+.mc .ed .mon { flex: 1; min-width: 0; overflow: hidden; }
+.mc .ed .mon + .mon { border-inline-start: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+.mc .ed.two .mon:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.mc .mon-l.add { background: var(--by-diff-add-bg); }
+.mc .mon-l.del { background: var(--by-diff-remove-bg); }
+.mc .mon-l.err { background: var(--by-color-status-danger-bg); }
+.mc .mon .c { color: var(--by-syntax-comment); }
+.mc .mon .kw { color: var(--by-syntax-keyword); }
+.mc .edcap { display: flex; gap: 0; padding: var(--by-space-stack-sm) var(--by-space-inset-lg) 0; font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); }
+.mc .edcap span { flex: 1; }
+.mc .ro-note { display: inline-flex; align-items: center; gap: var(--by-space-inline-sm); color: var(--by-color-fg-muted); font-size: var(--by-text-caption-1-size); }
+/* Popover (Scale): a flyout with a field and its buttons. */
+.mc .pop { position: absolute; z-index: 7; display: flex; flex-direction: column; gap: var(--by-space-stack-md); width: 300px; padding: var(--by-space-inset-md); border-radius: var(--by-radius-lg); background: var(--by-elevation-flyout-bg); border: 1px solid var(--by-elevation-flyout-border); box-shadow: var(--by-elevation-flyout-shadow); }
+.mc .pop .pf { display: flex; gap: var(--by-space-inline-md); justify-content: flex-end; }
+.mc .num { display: flex; align-items: stretch; }
+.mc .num .in { flex: 1; border-start-end-radius: 0; border-end-end-radius: 0; }
+.mc .num .st { display: flex; flex-direction: column; }
+.mc .num .st .b { height: 50%; min-height: 0; padding: 0 var(--by-space-inline-sm); border-radius: 0; }
+/* Secrets: key, size, value (hidden until revealed). */
+.mc .secv { font-family: var(--by-font-mono); font-size: var(--by-text-code-size); }
+.mc .secv.hid { letter-spacing: 2px; color: var(--by-color-fg-muted); }
+/* Apply results per document. */
+.mc .resl { display: flex; flex-direction: column; border-top: 1px solid var(--by-color-border-subtle); }
+.mc .resl > div { display: flex; align-items: center; gap: var(--by-space-inline-md); padding: var(--by-space-stack-sm) var(--by-space-inset-lg); border-bottom: 1px solid var(--by-color-border-subtle); }
+.mc .resl .i.ok { color: var(--by-color-status-success-fg); }
+.mc .resl .i.info { color: var(--by-color-status-info-fg); }
+.mc .resl .i.bad { color: var(--by-color-status-danger-fg); }
+.mc .resl .i.neu { color: var(--by-color-fg-muted); }
+/* Terminal: ANSI colours from the terminal tokens. */
+.mc .term .a-g { color: var(--by-terminal-ansi-green); }
+.mc .term .a-b { color: var(--by-terminal-ansi-blue); }
+.mc .term .a-y { color: var(--by-terminal-ansi-yellow); }
+.mc .term .a-r { color: var(--by-terminal-ansi-red); }
+.mc .term .a-c { color: var(--by-terminal-ansi-cyan); }
+.mc .term .cur { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; background: var(--by-editor-fg); }
+.mc .term-end { display: flex; align-items: center; gap: var(--by-space-inline-md); padding: var(--by-space-stack-sm) var(--by-space-inset-lg); border-top: 1px solid var(--by-color-border-subtle); background: var(--by-color-bg-inset); }
+/* Kubeconfig contexts in the profile sheet. */
+.mc .ctxl { display: flex; flex-direction: column; border: 1px solid var(--by-color-border-subtle); border-radius: var(--by-radius-md); }
+.mc .ctxl > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--by-space-inline-md); align-items: center; padding: var(--by-space-stack-sm) var(--by-space-inline-md); }
+.mc .ctxl > div + div { border-top: 1px solid var(--by-color-border-subtle); }
+.mc .ctxl .nm { display: flex; flex-direction: column; min-width: 0; }
+.mc .ctxl .nm .s { font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc .ctxl .ex { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: var(--by-space-inline-sm); font-size: var(--by-text-caption-1-size); color: var(--by-color-status-warning-fg); }
+.mc .ctxl .ex .i { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
+.mc .ctxl .def { font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); }
+.mc .paste { min-height: 132px; white-space: pre; font-family: var(--by-font-mono); font-size: var(--by-text-code-size); line-height: 18px; padding: var(--by-space-inset-sm); border: 1px solid var(--by-color-border-default); border-radius: var(--by-radius-md); background: var(--by-color-bg-inset); color: var(--by-color-fg-muted); overflow: hidden; }
+.mc .later { color: var(--by-color-fg-subtle); }
+</style>

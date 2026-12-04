@@ -1,0 +1,41 @@
+<div class="sheet" id="sheet">
+  <header class="intro">
+    <p class="eyebrow">Mightyconsole mockup · TSK-82 · DOC-21 §8, Kubernetes</p>
+    <h1>Kubernetes: contexts, a live resource browser, YAML with server-side apply, logs, a terminal, scale, restart and delete</h1>
+    <p class="lead">The Kubernetes tool before any of it is built: a profile holds one kubeconfig and each of its contexts connects by itself; lists use the server's own printer columns and stay live through a watch; an object opens on Overview, YAML and Events (pods add Logs and Terminal, on the LogViewer and Terminal Docker already put in <code>packages/ui</code>); edits go through a dry run and a diff before a server-side apply; Secrets stay hidden until revealed. Built on the running app's shell as the NATS monitor mockup draws it. Data is shaped like the lab's k3s (namespace <code>lab</code>, the crash-looping pod, the Widget CRD). Theme, density and language apply to every frame; frame links take <code>?solo=&lt;id&gt;&amp;theme=&amp;density=&amp;lang=en|vi</code>. Not in v0.1 and not drawn: port-forward, Helm, metrics, cordon and drain.</p>
+    <div class="who-key"><span><b>Alice Martin</b> admin on platform-clusters: read, write, exec, destroy, reveal secrets</span><span><b>Bob Nguyen</b> operator: read, write, exec</span><span><b>Dan Okafor</b> viewer: read only</span><span><b>Finn Nolan</b> no role on platform-clusters</span></div>
+  </header>
+
+  <div class="controls" role="group" aria-label="Frame settings">
+    <div class="ctl"><span id="lbl-theme">Theme</span><div class="seg" data-ctl="theme" aria-labelledby="lbl-theme"><button type="button" data-v="auto">Viewer</button><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button></div></div>
+    <div class="ctl"><span id="lbl-density">Density</span><div class="seg" data-ctl="density" aria-labelledby="lbl-density"><button type="button" data-v="comfortable">Comfortable</button><button type="button" data-v="compact">Compact</button></div></div>
+    <div class="ctl"><span id="lbl-lang">Language</span><div class="seg" data-ctl="lang" aria-labelledby="lbl-lang"><button type="button" data-v="en">English</button><button type="button" data-v="vi">Tiếng Việt</button></div></div>
+    <nav class="toc" id="toc" aria-label="Sections"></nav>
+  </div>
+
+  <div id="parts" style="display: contents"></div>
+
+  <section class="part" id="questions" aria-labelledby="h-questions">
+    <div class="part-head">
+      <p class="eyebrow">9 · Open questions</p>
+      <h2 class="s" id="h-questions">What DOC-21 §8 does not say, each drawn with a default</h2>
+      <p class="lead">Added to DOC-21 §19 as open questions 70 to 83 with this mockup. The frames draw the default; TSK-82 builds it unless Uy Son decides otherwise.</p>
+    </div>
+    <ol class="choices" start="70">
+      <li><b>How a profile reaches the API server.</b> Drawn as DOC-29's <i>Reached from</i> (the connection tree, TSK-210, not merged), one choice for every context of the kubeconfig. If TSK-82 is built before DOC-29, it is DOC-23's route Select, as the task page says. <span class="tagq">p-sheet</span></li>
+      <li><b>The tree.</b> The profile row carries the mark and the connection dot; each context is a child with its own dot and connects when opened. Groups carry no counts (discovery has none; counting would list every kind). <span class="tagq">p-tree</span></li>
+      <li><b>Wide columns.</b> The Table API's columns with priority 0 by default, as <code>kubectl get</code>; a Wide checkbox adds the others, as <code>-o wide</code>. Kept per tab, not remembered. <span class="tagq">l-selectors</span></li>
+      <li><b>What the diff leaves out.</b> <code>status</code>, <code>metadata.generation</code>, <code>resourceVersion</code> and <code>managedFields</code>, which every apply changes. <span class="tagq">y-diff</span></li>
+      <li><b>The live object changes while editing.</b> The editor keeps your text and a note offers Reload; server-side apply then reports a real conflict as a conflict. Not drawn. <span class="tagq">y-edit</span></li>
+      <li><b>exec's permission.</b> §8.5 says Write; the catalogue has <code>k8s.exec</code> (operator and admin), as Docker's exec. Drawn with <code>k8s.exec</code>; §8.5 should say so. <span class="tagq">r-noexec</span></li>
+      <li><b>Revealed values.</b> Shown until Hide or the tab closes, never cached; text when the bytes are UTF-8, hex otherwise, switchable per key; Copy per key. <span class="tagq">s-revealed</span></li>
+      <li><b>Scale is a popover</b> on the button, with no confirmation, then a Toast (§8.4: easy to undo). <span class="tagq">x-scale</span></li>
+      <li><b>Deleting a selection.</b> One confirmation for the batch, listing the names; the typed name only for the kinds §8.4 names. A selection across namespaces lists them by namespace. <span class="tagq">x-delete</span></li>
+      <li><b>The default command.</b> <code>bash</code>; when the container has none (exec fails with "executable file not found"), Mightyconsole runs <code>sh</code> once and says so in the footer. <span class="tagq">g-term</span></li>
+      <li><b>Exec in the audit log.</b> Start and end of a session with pod, container and command; never what is typed (DOC-25 keeps keystrokes out). <span class="tagq">g-term</span></li>
+      <li><b>The Apply tab.</b> Opened from a context's menu (Apply YAML…) and the palette. Documents without a namespace go to the Select's namespace (the tree's, by default). Apply stays off until a dry run has run on the current text. <span class="tagq">a-result</span></li>
+      <li><b>Vietnamese terms</b> not in the glossary: Kubernetes nouns (Pod, Deployment, Secret, namespace, context) stay English as kubectl prints them; Dry run = Chạy thử, Reveal values = Hiện giá trị, Previous = Container trước. TSK-82 adds a <code>k8s</code> namespace to the i18n files. <span class="tagq">all</span></li>
+      <li><b>Icons.</b> Fluent stand-ins (cube for pods, box-multiple for deployments, key for secrets, braces for custom resources); the UI picks the ones it vendors. <span class="tagq">all</span></li>
+    </ol>
+  </section>
+</div>

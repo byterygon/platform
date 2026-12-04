@@ -1,0 +1,35 @@
+{
+  "id": "kubernetes",
+  "title": "Kubernetes: contexts, a live resource browser, YAML with server-side apply, logs, a terminal, scale, restart and delete",
+  "tasks": [
+    "TSK-82"
+  ],
+  "specs": [
+    "DOC-21"
+  ],
+  "status": "in review",
+  "artifact": "none (mockups are kept in git, not published as artifacts)",
+  "frameLinks": "?solo=<screen id>&theme=light|dark&density=comfortable|compact&lang=en|vi",
+  "fonts": "none",
+  "source": "parts written in git; the shell, page.css, monitor.css, icons, dark tokens, helpers and tail are the NATS monitor mockup's parts, used in place",
+  "sha256": "47634e64037866839e9d7a0e8a8bb2241d7763809d0929e8a500e693faf4972d",
+  "parts": [
+    "head.html",
+    "../../../../packages/design-tokens/generated/default/tokens.css",
+    "../nats-monitor/tokens.dark.css",
+    "../nats-monitor/page.css",
+    "../nats-monitor/monitor.css",
+    "k8s.css",
+    "../nats-monitor/icons.svg.html",
+    "body.html",
+    "../nats-monitor/script/00-start.js",
+    "script/01-data.js",
+    "../nats-monitor/script/02-helpers.js",
+    "script/03-shell.js",
+    "script/04-pages.js",
+    "script/05-dialogs.js",
+    "script/06-vi.js",
+    "script/07-frames.js",
+    "../nats-monitor/tail.html"
+  ]
+}

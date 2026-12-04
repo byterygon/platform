@@ -1,0 +1,331 @@
+  // ---------- Pages ----------
+  const phase = (s, tone) => `<span class="ph-${tone}">${s}</span>`;
+  const lnk = (s) => `<span class="lnk">${s}</span>`;
+  const head = (title, kind, sub, actions = "") => `<div class="pg-head"><div class="pg-titles"><h2 class="pg-title">${title}${kind ? ` ${bdg("neu", kind)}` : ""}</h2><p class="pg-sub">${sub}</p></div><div class="pg-actions">${actions}</div></div>`;
+  const liveTag = (on = true) => `<span class="live"><span class="dot${on ? "" : " off"}"></span>${t(on ? "Live" : "Paused")}</span>`;
+  // YAML drawn with the editor's token roles: keys, strings, numbers, comments.
+  function yl(src) {
+    return src.split("\n").map((l) => {
+      const m = l.match(/^(\s*(?:- )?)([\w./-]+):( ?)(.*)$/);
+      if (!m) return l.replace(/^(\s*)(- )(.*)$/, (_, a, b, c) => `${a}${b}<span class="s">${at(c)}</span>`).replace(/^(\s*#.*)$/, '<span class="c">$1</span>');
+      const v = m[4];
+      const val = v === "" ? "" : /^-?\d+(\.\d+)?$/.test(v) || v === "true" || v === "false" ? `<span class="n">${v}</span>` : v.startsWith("#") ? `<span class="c">${at(v)}</span>` : v === "---" ? `<span class="kw">${v}</span>` : `<span class="s">${at(v)}</span>`;
+      return `${m[1]}<span class="k">${m[2]}</span>:${m[3]}${val}`;
+    });
+  }
+  const monaco = (lines, { cur = -1, cls = {}, tag = "", extra = "" } = {}) =>
+    `<div class="mon"><div class="mon-g">${lines.map((_, i) => `<span>${i + 1}</span>`).join("")}</div><div class="mon-c">${lines.map((l, i) => `<div class="mon-l${i === cur ? " cur" : ""}${cls[i] ? " " + cls[i] : ""}">${l || " "}</div>`).join("")}</div>${tag ? `<span class="mon-tag">${tag}</span>` : ""}${extra}</div>`;
+
+  // ---------- Resource list (§8.3): the server's printer columns through the Table API, live through the watch ----------
+  const LISTS = {
+    pods: { title: "Pods", gvr: "v1 · pods", cols: () => [t("Name"), t("Ready"), t("Status"), t("Restarts"), t("Age")], wide: () => ["IP", t("Node")], rows: () => PODS.map((p) => ({ name: p[0], cells: [p[1], phase(p[2], p[7]), p[3], p[4]], wide: [p[5], p[6]] })), n: "pods" },
+    deploys: { title: "Deployments", gvr: "apps/v1 · deployments", cols: () => [t("Name"), t("Ready"), t("Up-to-date"), t("Available"), t("Age")], rows: () => DEPLOYS.map((d) => ({ ns: d[0], name: d[1], cells: [d[2] === "0/1" ? phase(d[2], "bad") : d[2], d[3], d[4], d[5]] })), n: "deployments" },
+    widgets: { title: "Widgets", gvr: "lab.example.com/v1 · widgets", cols: () => [t("Name"), "Size", "Colour", "Ready", t("Age")], rows: () => WIDGETS.map((w) => ({ name: w[0], cells: [w[1], w[2], w[3] === "True" ? phase("True", "ok") : phase("False", "warn"), w[4]] })), n: "widgets" },
+  };
+  function listPage(kind, o = {}) {
+    const L = LISTS[kind];
+    const all = o.ns === "*";
+    const rows = L.rows();
+    const sel = new Set(o.sel ?? []);
+    const wide = o.wide && L.wide;
+    const th = `<tr><th style="width: 40px">${check("", sel.size > 0 && sel.size === rows.length)}</th>${all ? `<th>${t("Namespace")}</th>` : ""}${L.cols().map((c, i) => `<th class="${i === 0 ? "sorted" : ""}">${c}</th>`).join("")}${wide ? L.wide().map((c) => `<th>${c}</th>`).join("") : ""}<th></th></tr>`;
+    const tr = rows.map((r) => {
+      const cls = [sel.has(r.name) ? "sel" : "", o.flash === r.name ? "flash" : "", o.hover === r.name ? "hov" : ""].join(" ").trim();
+      const more = `<span class="ra${o.hover === r.name ? " show" : ""}"><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button></span>`;
+      return `<tr class="${cls}"><td>${check("", sel.has(r.name))}</td>${all ? `<td class="muted">${r.ns}</td>` : ""}<td>${lnk(`<span class="mono">${r.name}</span>`)}</td>${r.cells.map((c) => `<td>${c}</td>`).join("")}${wide ? r.wide.map((c) => `<td class="mono">${c}</td>`).join("") : ""}<td class="r" style="position: relative">${more}${o.menu === r.name ? rowMenu() : ""}</td></tr>`;
+    }).join("");
+    const resync = o.resync ? `<div style="padding: var(--by-space-stack-sm) var(--by-space-inset-lg) 0">${al("info", "arrow-clockwise", t("Resynced at 10:46:02"), t("The watch fell too far behind (410 Gone): Mightyconsole listed again and replaced every row. Nothing was missed."), `<button class="b subtle sm">${t("Dismiss")}</button>`)}</div>` : "";
+    const actions = `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`;
+    const nsWord = all ? t("all namespaces") : `${t("namespace")} <b>${o.ns ?? "lab"}</b>`;
+    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Search by name")}</span></div>
+      <div class="in${o.label ? " val" : ""}" style="width: 220px">${ic("tag")}<span class="t${o.label ? " mono" : ""}">${o.label ?? t("Label selector, e.g. app=web")}</span></div>
+      <div class="in" style="width: 220px">${ic("filter")}<span class="t">${t("Field selector, e.g. status.phase=Running")}</span></div>
+      ${L.wide ? check(t("Wide"), !!o.wide) : ""}<span class="flex"></span>
+      ${sel.size ? `<span class="muted">${t("{n} selected", { n: sel.size })}</span>` : ""}
+      ${o.user === "bob" && sel.size ? offBtn(`${ic("delete")}${t("Delete…")}`, need("k8s.destroy", t("operator"))) : `<button class="b${sel.size ? "" : " dis"}">${ic("delete")}${t("Delete…")}</button>`}</div>`;
+    const shown = o.label ? rows.filter((r) => r.name.startsWith("web")).length : rows.length;
+    return `<div class="pg">${head(t(L.title) + " " + liveTag(), "", `<span class="mono">${L.gvr}</span> · ${nsWord} · ${CTX}`, actions)}${bar}${resync}
+      <div class="pg-region"><div class="tbl-wrap"><table class="mg" aria-label="${t(L.title)}"><thead>${th}</thead><tbody>${tr}</tbody></table></div>
+      <div class="pg-foot"><span>${t("{n} " + L.n, { n: o.label ? shown : rows.length })}${o.label ? ` · ${t("filtered by label")}` : ""}</span><span class="vsep"></span><span>${t("Columns from the server, as kubectl get shows them")}</span><span class="flex"></span><span class="mono muted">resourceVersion 48213</span></div></div></div>`;
+  }
+  const rowMenu = () => `<div class="menu" role="menu" aria-label="${t("Deployment actions")}" style="right: var(--by-space-inset-md); top: 30px; text-align: start">
+      <div class="mi" role="menuitem">${ic("open", "sm")}<span>${t("Open")}</span></div>
+      <div class="mi" role="menuitem">${ic("code", "sm")}<span>${t("Open YAML")}</span></div>
+      <div class="ms"></div>
+      <div class="mi hi" role="menuitem">${ic("number-symbol", "sm")}<span>${t("Scale…")}</span></div>
+      <div class="mi" role="menuitem">${ic("arrow-clockwise", "sm")}<span>${t("Restart…")}</span></div>
+      <div class="ms"></div>
+      <div class="mi" role="menuitem">${ic("copy", "sm")}<span>${t("Copy name")}</span></div>
+      <div class="ms"></div>
+      <div class="mi danger" role="menuitem">${ic("delete", "sm")}<span>${t("Delete…")}</span></div></div>`;
+
+  // ---------- Object tab (§8.3): Overview, YAML, Events; Logs and Terminal for pods ----------
+  const VIEWS = { pod: ["Overview", "YAML", "Events", "Logs", "Terminal"], deploy: ["Overview", "YAML", "Events"], secret: ["Data", "YAML", "Events"] };
+  const stabs = (kind, view, evN) => `<div class="stabs" role="tablist">${VIEWS[kind].map((v) => `<span class="stab${v === view ? " sel" : ""}" role="tab">${t(v)}${v === "Events" && evN ? ` <span class="n">${evN}</span>` : ""}</span>`).join("")}</div>`;
+  function objHead(obj, user = "alice") {
+    if (obj === "web") {
+      const w = user === "dan" ? t("viewer") : "";
+      const scale = w ? offBtn(`${ic("number-symbol")}${t("Scale…")}`, need("k8s.write", w)) : `<button class="b">${ic("number-symbol")}${t("Scale…")}</button>`;
+      const restart = w ? offBtn(`${ic("arrow-clockwise")}${t("Restart…")}`, need("k8s.write", w)) : `<button class="b">${ic("arrow-clockwise")}${t("Restart…")}</button>`;
+      const del = user === "alice" ? `<button class="b">${ic("delete")}${t("Delete…")}</button>` : offBtn(`${ic("delete")}${t("Delete…")}`, need("k8s.destroy", t(ROLE[user])));
+      return head("web", "Deployment", `<span class="mono">apps/v1</span> · ${t("namespace")} <b>lab</b> · ${CTX} · ${t("created {a} ago", { a: "3h12m" })}`, `<span style="position: relative; display: inline-flex">${scale}${w ? `<div class="tipbox" style="right: 0; top: calc(100% + 4px); width: 300px; z-index: 6"><b>${t("Scale…")}</b><span>${need("k8s.write", w)}</span></div>` : ""}</span>${restart}${del}<button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
+    }
+    if (obj === "secret") return head("db-credentials", "Secret", `<span class="mono">v1</span> · ${t("namespace")} <b>lab</b> · Opaque · ${t("{n} keys", { n: 3 })} · ${CTX}`, `<button class="b">${ic("delete")}${t("Delete…")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
+    const name = obj === "crashy" ? "crashy-5c7d9f8b6-lmn4x" : "sidecar-demo-7b9c6d5f4-pq8rt";
+    const st = obj === "crashy" ? phase("CrashLoopBackOff", "bad") : phase("Running", "ok");
+    return head(`<span class="mono">${name}</span>`, "Pod", `<span class="mono">v1</span> · ${t("namespace")} <b>lab</b> · ${st} · ${CTX}`, `<button class="b">${ic("delete")}${t("Delete…")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
+  }
+  const tags = (list) => `<span class="tagset">${list.map((x) => `<span class="tag lock mono">${x}</span>`).join("")}</span>`;
+  const condTable = (rows) => `<table class="tbl tight" aria-label="${t("Conditions")}"><thead><tr><th>${t("Type")}</th><th>${t("Status")}</th><th>${t("Reason")}</th><th>${t("Last change")}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1] === "True" ? phase("True", "ok") : phase(r[1], "warn")}</td><td class="muted">${r[2]}</td><td class="muted">${t("{a} ago", { a: r[3] })}</td></tr>`).join("")}</tbody></table>`;
+  function overviewDeploy(o = {}) {
+    const desired = o.scaled ? 5 : 3, ready = o.scaled ? 3 : 3;
+    const pods = o.scaled ? [...PODS.filter((p) => p[0].startsWith("web")), ["web-6d8f9c7b5-v2c8n", "0/1", "ContainerCreating", "0", "4s", "", "", "warn"], ["web-6d8f9c7b5-zk5rb", "0/1", "ContainerCreating", "0", "4s", "", "", "warn"]] : PODS.filter((p) => p[0].startsWith("web"));
+    return `<div class="ov">
+      <div><h4>${t("Replicas")}</h4><div class="reps"><div><span class="v">${desired}</span><span class="l">${t("desired")}</span></div><div><span class="v">${ready}</span><span class="l">${t("ready")}</span></div><div><span class="v">${o.scaled ? 5 : 3}</span><span class="l">${t("updated")}</span></div><div><span class="v">3</span><span class="l">${t("available")}</span></div></div>
+        <dl class="kv" style="margin-top: var(--by-space-stack-md)"><dt>${t("Strategy")}</dt><dd>RollingUpdate · max surge 25% · max unavailable 25%</dd><dt>${t("Selector")}</dt><dd>${tags(["app=web"])}</dd></dl></div>
+      <div><h4>${t("Metadata")}</h4><dl class="kv"><dt>UID</dt><dd class="mono">7c1e4b2a-0d9f-4e8a-b6c3-5f2d1a9e8b70</dd><dt>${t("Created")}</dt><dd>${t("{a} ago", { a: "3h12m" })} · 07:31:08</dd><dt>${t("Labels")}</dt><dd>${tags(["app=web", "tier=frontend"])}</dd><dt>${t("Annotations")}</dt><dd>${tags(["deployment.kubernetes.io/revision=2"])}</dd><dt>${t("Owner")}</dt><dd class="muted">${t("none")}</dd></dl></div>
+      <div><h4>${t("Conditions")}</h4>${condTable([["Available", "True", "MinimumReplicasAvailable", "3h11m"], ["Progressing", "True", "NewReplicaSetAvailable", "3h11m"]])}</div>
+      <div><h4>${t("Pods")} <span class="n">${pods.length}</span></h4><table class="tbl tight" aria-label="${t("Pods")}"><thead><tr><th>${t("Name")}</th><th>${t("Ready")}</th><th>${t("Status")}</th><th>${t("Restarts")}</th><th>${t("Age")}</th></tr></thead><tbody>${pods.map((p) => `<tr><td>${lnk(`<span class="mono">${p[0]}</span>`)}</td><td>${p[1]}</td><td>${phase(p[2], p[7])}</td><td>${p[3]}</td><td>${p[4]}</td></tr>`).join("")}</tbody></table></div>
+    </div>`;
+  }
+  function overviewPod() {
+    const c = [["app", "nginx:1.27", phase("Running", "ok"), "true", "0", "80/TCP"], ["proxy", "envoyproxy/envoy:v1.31", phase("Running", "ok"), "true", "0", "9901/TCP"]];
+    return `<div class="ov">
+      <div class="full"><h4>${t("Containers")} <span class="n">2</span></h4><table class="tbl tight" aria-label="${t("Containers")}"><thead><tr><th>${t("Name")}</th><th>${t("Image")}</th><th>${t("State")}</th><th>${t("Ready")}</th><th>${t("Restarts")}</th><th>${t("Ports")}</th><th></th></tr></thead><tbody>${c.map((r) => `<tr><td><b>${r[0]}</b></td><td class="mono">${r[1]}</td><td>${r[2]} <span class="muted">${t("since {a}", { a: "07:32:40" })}</span></td><td>${r[3]}</td><td>${r[4]}</td><td class="mono">${r[5]}</td><td class="r"><span class="rowacts"><button class="b subtle sm">${ic("list", "sm")}${t("Logs")}</button><button class="b subtle sm">${ic("window-console", "sm")}${t("Terminal")}</button></span></td></tr>`).join("")}</tbody></table></div>
+      <div><h4>${t("Pod")}</h4><dl class="kv"><dt>${t("Node")}</dt><dd>${lnk("k3s-server")}</dd><dt>${t("Pod IP")}</dt><dd class="mono">10.42.0.19</dd><dt>${t("Host IP")}</dt><dd class="mono">172.20.0.2</dd><dt>QoS</dt><dd>Burstable</dd><dt>${t("Service account")}</dt><dd>default</dd></dl></div>
+      <div><h4>${t("Metadata")}</h4><dl class="kv"><dt>UID</dt><dd class="mono">e3b8d0f1-5a62-4c97-9f04-2b7e6a1c8d35</dd><dt>${t("Created")}</dt><dd>${t("{a} ago", { a: "3h11m" })} · 07:32:31</dd><dt>${t("Labels")}</dt><dd>${tags(["app=sidecar-demo", "pod-template-hash=7b9c6d5f4"])}</dd><dt>${t("Owner")}</dt><dd>ReplicaSet ${lnk('<span class="mono">sidecar-demo-7b9c6d5f4</span>')}</dd></dl></div>
+      <div class="full"><h4>${t("Conditions")}</h4>${condTable([["PodReadyToStartContainers", "True", "", "3h11m"], ["Initialized", "True", "", "3h11m"], ["Ready", "True", "", "3h11m"], ["ContainersReady", "True", "", "3h11m"], ["PodScheduled", "True", "", "3h11m"]])}</div>
+    </div>`;
+  }
+  const WEB_YAML = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: lab
+  uid: 7c1e4b2a-0d9f-4e8a-b6c3-5f2d1a9e8b70
+  resourceVersion: "48213"
+  generation: 2
+  creationTimestamp: "2026-12-04T07:31:08Z"
+  labels:
+    app: web
+    tier: frontend
+  annotations:
+    deployment.kubernetes.io/revision: "2"
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+status:
+  availableReplicas: 3`;
+  // view: "read" | "edit" | "diff" | "conflict"
+  function yamlView(view = "read", o = {}) {
+    const src = view === "edit" ? WEB_YAML.replace("replicas: 3", "replicas: 5").replace("nginx:1.27\n", "nginx:1.27.3\n") : WEB_YAML;
+    const lines = yl(src);
+    let bar, body, notice = "";
+    if (view === "read") {
+      bar = `<div class="pg-bar">${swt(t("Managed fields"), !!o.mf)}<span class="ro-note">${ic("eye", "sm")}${t("Read only · follows the live object")}</span><span class="flex"></span><button class="b subtle">${ic("copy")}${t("Copy")}</button>${o.user === "dan" ? offBtn(`${ic("code-text")}${t("Edit")}`, need("k8s.write", t("viewer"))) : `<button class="b primary">${ic("code-text")}${t("Edit")}</button>`}</div>`;
+      body = `<div class="ed">${monaco(o.mf ? [...lines.slice(0, 14), ...yl(`  managedFields:
+    - manager: kubectl-client-side-apply
+      operation: Update
+      apiVersion: apps/v1
+      time: "2026-12-04T07:31:08Z"
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:metadata:
+          f:labels:
+            .: {}
+            f:app: {}`), ...lines.slice(14)] : lines, { tag: "YAML" })}</div>`;
+    } else if (view === "edit") {
+      bar = `<div class="pg-bar">${bdg("info", t("Editing"))}<span class="ro-note">${t("Started from resourceVersion 48213")}</span><span class="flex"></span><button class="b">${t("Cancel")}</button><button class="b primary">${ic("play")}${t("Dry run and review…")}</button></div>`;
+      body = `<div class="ed">${monaco(lines, { cur: 28, cls: { 15: "add", 28: "add" }, tag: t("YAML · edited") })}</div>`;
+    } else {
+      notice = view === "diff"
+        ? `<div style="padding: var(--by-space-stack-sm) var(--by-space-inset-lg) 0">${al("ok", "checkmark-circle", t("The dry run passed: 2 changes"), t("The server accepted the change without saving it. Left: the live object. Right: what it becomes. Status, generation, resourceVersion and managedFields are left out."))}</div>`
+        : `<div style="padding: var(--by-space-stack-sm) var(--by-space-inset-lg) 0">${al("bad", "error-circle", t("Apply conflicts with another field manager"), t("{m} set {f} with an update. Apply leaves it to them unless you take it over.", { m: '<span class="mono">kubectl-edit</span>', f: '<span class="mono">.spec.replicas</span>' }), `<button class="b sm" style="background: var(--by-color-status-danger-solid); color: var(--by-color-status-danger-solid-fg); border-color: transparent">${t("Force: take over .spec.replicas")}</button><button class="b sm">${t("Back to editing")}</button>`)}</div>`;
+      bar = `<div class="pg-bar">${bdg("info", t("Review"))}<span class="ro-note">${t("Server-side apply as field manager {m}", { m: '<span class="mono">mightyconsole</span>' })}</span><span class="flex"></span><button class="b">${t("Back to editing")}</button><button class="b primary${view === "conflict" ? " dis" : ""}">${ic("checkmark")}${t("Apply")}</button></div>`;
+      // Monaco's diff editor with unchanged regions hidden; fields every apply changes are dropped first (OQ 73).
+      const keep = (src) => src.split("\n").filter((l) => !/^\s*(resourceVersion|generation|availableReplicas):|^status:/.test(l)).join("\n");
+      const fold = (ls, n) => [`<span class="c">⋯ ${t("{n} unchanged lines", { n })}</span>`, ...ls.slice(n)];
+      const L = fold(yl(keep(WEB_YAML)), 12), R = fold(yl(keep(WEB_YAML.replace("replicas: 3", "replicas: 5").replace("nginx:1.27\n", "nginx:1.27.3\n"))), 12);
+      const ch = (i) => L[i] !== R[i];
+      const mark = (kind) => Object.fromEntries(L.map((_, i) => [i, ch(i) ? kind : ""]).filter(([, v]) => v));
+      body = `<div class="edcap"><span>${t("Live · resourceVersion 48213")}</span><span>${t("After apply · dry run")}</span></div><div class="ed two">${monaco(L, { cls: mark("del") })}${monaco(R, { cls: mark("add") })}</div>`;
+    }
+    return { bar, body, notice };
+  }
+  function eventsTable() {
+    const ty = (x) => (x === "Warning" ? `<span class="evk warn">${ic("warning")}${t("Warning")}</span>` : `<span class="evk neu">${ic("info")}${t("Normal")}</span>`);
+    return `<div class="tbl-wrap"><table class="mg" aria-label="${t("Events")}"><thead><tr><th>${t("Type")}</th><th>${t("Reason")}</th><th>${t("Message")}</th><th class="r">${t("Count")}</th><th>${t("First seen")}</th><th class="sorted">${t("Last seen")}</th></tr></thead><tbody>${EVENTS.map((e) => `<tr><td>${ty(e[0])}</td><td><b>${e[1]}</b></td><td>${at(e[2])}</td><td class="r">${e[3]}</td><td class="muted">${t("{a} ago", { a: e[4] })}</td><td class="muted">${t("{a} ago", { a: e[5] })}</td></tr>`).join("")}</tbody></table></div><div class="pg-foot"><span>${t("Events of this object, newest first · events.k8s.io/v1 · the cluster keeps them about an hour")}</span></div>`;
+  }
+
+  // ---------- Logs (§8.3): the LogViewer of packages/ui; container Select, Previous, tail, since, follow ----------
+  const C_ = { g: "lg-ok", y: "lg-warn", r: "lg-err", d: "lg-dbg" };
+  const logl = (rows) => `<div class="logv" role="log">${rows.map(([ts, txt, tone, err]) => `<div class="ln${err ? " err" : ""}"><span class="ts">${ts}</span><span class="tx">${tone ? `<span class="${C_[tone]}">${txt}</span>` : txt}</span></div>`).join("")}</div>`;
+  function logsBar(o) {
+    return `<div class="pg-bar" style="flex-wrap: wrap; row-gap: var(--by-space-stack-sm)">
+      <span class="ctxs">${t("Container")}</span>${sel(o.container ?? "app")}
+      ${check(t("Previous"), !!o.previous)}${check(t("Timestamps"), true)}
+      ${sel(o.tail ?? t("Last 1,000 lines"))}${sel(t("Any time"))}${check(t("Wrap"), false)}
+      <span class="flex"></span>
+      ${o.waiting || o.previous ? "" : `<span class="live"><span class="dot"></span>${t("Following · {n} lines/s", { n: 12 })}</span><button class="b subtle sm">${ic("pause", "sm")}${t("Stop")}</button>`}
+      <button class="b ib" aria-label="${t("Find")}">${ic("search")}</button><button class="b ib" aria-label="${t("Download the loaded lines")}">${ic("arrow-download")}</button></div>`;
+  }
+  function logsPage(o = {}) {
+    let body;
+    if (o.waiting) {
+      body = `<div class="empty-state">${ic("timer", "es-ic")}<h2 class="pg-title" style="font-size: var(--by-text-subtitle-2-size)">${t("Container app is not running yet")}</h2><p class="pg-sub" style="white-space: normal; max-width: 560px; text-align: center">${t("Waiting: CrashLoopBackOff, back-off 5m0s. Trying again every 2 s; the logs start as soon as it runs.")}</p><button class="b">${ic("history")}${t("Show the previous container's logs")}</button></div>`;
+    } else if (o.previous) {
+      body = logl([
+        ["10:41:51.208", "crashy 0.4.1 starting (pid 1)", "d"],
+        ["10:41:51.210", "reading config from /etc/crashy/config.yaml"],
+        ["10:41:51.211", "WARN  CRASHY_MODE not set, using \"strict\"", "y"],
+        ["10:41:51.874", "connecting to db-0.db.lab.svc:5432"],
+        ["10:41:52.010", "ERROR open /etc/crashy/config.yaml: no such file or directory", "r", true],
+        ["10:41:52.011", "panic: config is required in strict mode", "r", true],
+        ["10:41:52.011", ""],
+        ["10:41:52.011", "goroutine 1 [running]:", "", true],
+        ["10:41:52.012", "main.main()", "", true],
+        ["10:41:52.012", "        /src/cmd/crashy/main.go:42 +0x1d8", "", true],
+      ]) + `<div class="pg-foot"><span>${ic("history", "sm")} ${t("Previous container: exited with code 1 at 10:41:52 (restart 37)")}</span><span class="flex"></span><span>${t("10 lines")}</span></div>`;
+    } else {
+      const get = (i, p, code, ms) => [`10:46:${String(10 + i).padStart(2, "0")}.${String(100 + i * 37).slice(-3)}`, `10.42.0.1 - - "GET ${p} HTTP/1.1" <span class="${code >= 500 ? "lg-err" : code >= 400 ? "lg-warn" : "lg-ok"}">${code}</span> ${ms} "kube-probe/1.31"`];
+      body = logl([
+        ["10:46:08.004", "2026/12/04 10:46:08 [notice] 1#1: signal process started", "d"],
+        get(1, "/healthz", 200, 615), get(2, "/", 200, 4821), get(3, "/api/orders?page=2", 200, 1290), get(4, "/favicon.ico", 404, 153),
+        get(5, "/healthz", 200, 615), get(6, "/api/orders/48230", 200, 822), get(7, "/api/checkout", 502, 157),
+        ["10:46:17.402", '2026/12/04 10:46:17 [error] 29#29: *311 connect() failed (111: Connection refused) while connecting to upstream, upstream: "http://127.0.0.1:9000/api/checkout"', "r", true],
+        get(9, "/healthz", 200, 615), get(10, "/", 200, 4821), get(11, "/api/orders?page=3", 200, 1301), get(12, "/healthz", 200, 615), get(13, "/static/app.js", 304, 0),
+        get(14, "/api/orders/48231", 200, 818), get(15, "/healthz", 200, 615), get(16, "/api/orders?page=4", 200, 1288), get(17, "/healthz", 200, 615), get(18, "/", 200, 4821),
+        get(19, "/api/orders/48232", 200, 820), get(20, "/healthz", 200, 615), get(21, "/api/orders?page=5", 200, 1297), get(22, "/healthz", 200, 615), get(23, "/", 200, 4821), get(24, "/healthz", 200, 615),
+      ]) + `<div class="pg-foot"><span>${t("1,000 lines loaded · following")}</span><span class="vsep"></span><span>${t("ANSI colours kept")}</span><span class="flex"></span><span>${t("Lines over 64 KiB are cut, with a note")}</span></div>`;
+    }
+    return `${logsBar(o)}<div class="pg-region" style="margin-top: 0">${body}</div>`;
+  }
+
+  // ---------- Terminal (§8.3): the Terminal of packages/ui on k8s.pods.exec ----------
+  function termPage(o = {}) {
+    const bar = `<div class="pg-bar"><span class="ctxs">${t("Container")}</span>${sel(o.container ?? "app")}<div class="in${o.cmd ? " val" : ""} mono" style="flex: 1">${ic("window-console")}<span class="t">${o.cmd ?? t("bash if present, else sh")}</span></div>
+      ${o.state === "on" ? `<button class="b">${ic("dismiss")}${t("Disconnect")}</button>` : o.state === "deny" ? `<button class="b primary dis" disabled>${ic("play")}${t("Connect")}</button>` : `<button class="b primary">${ic("arrow-clockwise")}${t("Reconnect")}</button>`}</div>`;
+    let body;
+    if (o.state === "deny") {
+      body = o.user === "dan"
+        ? `<div class="empty-state">${ic("lock-closed", "es-ic")}<h2 class="pg-title" style="font-size: var(--by-text-subtitle-2-size)">${t("You may not open a terminal here")}</h2><p class="pg-sub" style="white-space: normal; max-width: 520px; text-align: center">${need("k8s.exec", t("viewer"))}</p><button class="b">${ic("copy")}${t("Copy access request")}</button></div>`
+        : `<div class="empty-state">${ic("lock-closed", "es-ic")}<h2 class="pg-title" style="font-size: var(--by-text-subtitle-2-size)">${t("exec is not allowed")}</h2><p class="pg-sub" style="white-space: normal; max-width: 560px; text-align: center">${t("The cluster refused: user {u} may not create pods/exec in namespace lab (RBAC). Mightyconsole would let you; the cluster does not.", { u: '<span class="mono">ci-deployer</span>' })}</p><button class="b">${ic("copy")}${t("Copy details")}</button></div>`;
+    } else {
+      const lines = [
+        '<span class="a-g">root@sidecar-demo-7b9c6d5f4-pq8rt</span>:<span class="a-b">/</span># ls /usr/share/nginx/html',
+        "50x.html  index.html",
+        '<span class="a-g">root@sidecar-demo-7b9c6d5f4-pq8rt</span>:<span class="a-b">/</span># curl -s localhost:9901/ready',
+        "LIVE",
+        '<span class="a-g">root@sidecar-demo-7b9c6d5f4-pq8rt</span>:<span class="a-b">/</span># env | grep ^APP_',
+        "APP_ENV=lab",
+        "APP_PORT=80",
+        `<span class="a-g">root@sidecar-demo-7b9c6d5f4-pq8rt</span>:<span class="a-b">/</span># ${o.state === "ended" ? "exit" : '<span class="cur"></span>'}`,
+        ...(o.state === "ended" ? ["exit"] : []),
+      ];
+      body = `<div class="term" role="application" aria-label="${t("Terminal, bash in app")}">${lines.map((l) => `<div>${l}</div>`).join("")}</div>
+        ${o.state === "ended" ? `<div class="term-end">${ic("info")}<span>${t("Session ended: bash exited with code {c} at 10:52:19.", { c: 0 })}</span></div>` : ""}
+        <div class="pg-foot"><span><span class="dot${o.state === "ended" ? " off" : ""}"></span> bash · TTY 132×34 · ${t("resized with the window")}</span><span class="vsep"></span><span>${t("Ctrl+Shift+C / V copy and paste")}</span><span class="flex"></span><span>${t("Recorded in the audit log: pod, container, command; never what is typed")}</span></div>`;
+    }
+    return `${bar}<div class="pg-region" style="margin-top: 0">${body}</div>`;
+  }
+
+  // ---------- Secret (§8.3): values hidden until Reveal, which is an audited read (k8s.secrets.read) ----------
+  function secretData(o = {}) {
+    const shown = !!o.revealed;
+    const can = o.user !== "bob";
+    const rows = SECRET_KEYS.map(([k, size, text, hex]) => `<tr><td class="mono"><b>${k}</b></td><td class="muted">${size}</td><td>${shown ? (text ? `<span class="secv">${text}</span>` : `<span class="secv">${hex}</span>`) : '<span class="secv hid">••••••••</span>'}</td><td class="r">${shown ? `<span class="rowacts">${text ? tg(["Text", "Hex"], "Text") : tg(["Text", "Hex"], "Hex")}<button class="b subtle sm">${ic("copy", "sm")}${t("Copy")}</button></span>` : ""}</td></tr>`).join("");
+    const reveal = shown
+      ? `<button class="b">${ic("eye-off")}${t("Hide values")}</button>`
+      : can ? `<button class="b primary">${ic("eye")}${t("Reveal values")}</button>` : offBtn(`${ic("eye")}${t("Reveal values")}`, need("k8s.secrets.read", t("operator")));
+    return `<div class="pg-bar"><span class="ro-note">${ic("lock-closed", "sm")}${shown ? t("Revealed at 10:47:03 by you · hidden again when the tab closes") : t("Values are hidden: lists, YAML and Overview never carry them")}</span><span class="flex"></span>${reveal}</div>
+      <div class="pg-region" style="margin-top: 0"><div class="tbl-wrap"><table class="mg" aria-label="${t("Keys")}"><thead><tr><th style="width: 22%">${t("Key")}</th><th style="width: 10%">${t("Size")}</th><th>${t("Value")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="pg-foot"><span>${ic("history", "sm")} ${t("Reveal is recorded in the audit log (k8s.secrets.reveal): who, which secret, when; never the values.")}</span></div></div>`;
+  }
+
+  // ---------- Apply tab (§8.3): several documents, a dry run first, a result per document ----------
+  const APPLY_YAML = `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: lab
+data:
+  APP_ENV: lab
+  LOG_LEVEL: debug
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-extra
+  namespace: lab
+ spec:
+  selector:
+    app: web
+  ports:
+    - port: 8080
+      targetPort: 80
+---
+apiVersion: lab.example.com/v1
+kind: Widget
+metadata:
+  name: gamma
+  namespace: kube-system
+spec:
+  size: medium
+  colour: violet`;
+  function applyPage(o = {}) {
+    const src = o.err ? APPLY_YAML : APPLY_YAML.replace("\n spec:", "\nspec:");
+    const lines = yl(src).map((l, i) => (o.err && i === 14 ? `<span class="squig">${l}</span>` : l));
+    const bar = `<div class="pg-bar"><span class="ctxs">${t("Documents without a namespace go to")}</span>${sel("lab")}<button class="b subtle">${ic("arrow-upload")}${t("Load file…")}</button><span class="flex"></span>
+      <button class="b${o.err ? " dis" : ""}">${ic("play")}${t("Dry run")}</button><button class="b primary${o.err || !o.result ? " dis" : ""}">${ic("checkmark")}${t("Apply")}</button></div>`;
+    const err = o.err ? `<div style="padding: var(--by-space-stack-sm) var(--by-space-inset-lg) 0">${al("bad", "error-circle", t("Line 15: bad indentation of a mapping entry"), t("Fix the YAML first: nothing is sent while a document does not parse."))}</div>` : "";
+    const res = o.result ? `<div class="resl" aria-label="${t("Result per document")}">
+        <div>${ic("checkmark-circle", "ok", true)}<span class="mono">ConfigMap lab/web-config</span><span class="muted">${t("configured")}</span><span class="flex"></span><span class="muted">${t("data.LOG_LEVEL changed")}</span></div>
+        <div>${ic("add", "info")}<span class="mono">Service lab/web-extra</span><span class="muted">${t("created")}</span></div>
+        <div>${ic("error-circle", "bad", true)}<span class="mono">Widget kube-system/gamma</span><span class="ph-bad">${t("error")}</span><span class="flex"></span><span>${t("Forbidden: lab-admin may not create widgets.lab.example.com in kube-system (RBAC)")}</span></div></div>` : "";
+    const cls = o.err ? { 14: "err" } : {};
+    return `<div class="pg">${head(t("Apply"), "", `${CTX} · ${t("server-side apply as field manager {m}", { m: '<span class="mono">mightyconsole</span>' })} · ${t("{n} documents", { n: 3 })}`, "")}${bar}${err}
+      <div class="ed" style="${o.result ? "flex: 0 0 auto; height: 440px" : ""}">${monaco(lines, { cls, cur: o.err ? 14 : -1, tag: "YAML" })}</div>${o.result ? `<div class="sub-bar" style="border-bottom: 0"><span class="sec-t">${t("Applied at 10:49:30 · 2 of 3 documents")}</span><span class="flex"></span><span class="muted">${t("The dry run before it showed the same result")}</span></div>${res}` : ""}</div>`;
+  }
+
+  // ---------- States (§3.5 and §8.3) ----------
+  function statePage(kind) {
+    const es = (icon, title, text, acts) => `<div class="empty-state">${ic(icon, "es-ic")}<h2 class="pg-title" style="font-size: var(--by-text-subtitle-2-size)">${title}</h2><p class="pg-sub" style="white-space: normal; max-width: 580px; text-align: center">${text}</p><div style="display: flex; gap: var(--by-space-inline-md)">${acts}</div></div>`;
+    if (kind === "loading") {
+      const sk = (w) => `<span class="skel" style="width: ${w}px"></span>`;
+      return `<div class="pg">${head(t("Pods"), "", `<span class="mono">v1 · pods</span> · ${t("namespace")} <b>lab</b> · ${CTX}`, "")}<div class="pg-region"><div class="tbl-wrap"><table class="mg"><thead><tr><th style="width: 40px"></th><th>${t("Name")}</th><th>${t("Ready")}</th><th>${t("Status")}</th><th>${t("Restarts")}</th><th>${t("Age")}</th></tr></thead><tbody>${[220, 120, 160, 140, 200, 240].map((w) => `<tr><td></td><td>${sk(w)}</td><td>${sk(28)}</td><td>${sk(70)}</td><td>${sk(20)}</td><td>${sk(44)}</td></tr>`).join("")}</tbody></table></div><div class="pg-foot"><span>${t("Connecting to k3s-lab, then listing pods…")}</span></div></div></div>`;
+    }
+    const body = {
+      tls: es("plug-disconnected", t("Could not connect to k3s-lab"), t("TLS: the API server's certificate for k3s.lab.example is not signed by the kubeconfig's certificate-authority-data (x509: certificate signed by unknown authority)."), `<button class="b primary">${ic("arrow-clockwise")}${t("Retry")}</button><button class="b">${ic("settings")}${t("Edit connection")}</button><button class="b">${ic("copy")}${t("Copy details")}</button>`),
+      exec: es("lock-closed", t("prod-eks signs in with a program, and that is off"), t("The kubeconfig's user prod-sso runs {p} to get a token (users[].exec). Exec plugins are off for platform-clusters: they would run that program on Mightyconsole's server.", { p: '<span class="mono">aws</span>' }), `<button class="b primary">${ic("settings")}${t("Edit connection")}</button><button class="b">${ic("copy")}${t("Copy details")}</button>`),
+      rbac: es("lock-closed", t("The cluster refused to list Secrets in kube-system"), t("Forbidden: user lab-reader may not list secrets in namespace kube-system (RBAC). Pick another namespace, or ask the cluster's admins for the list verb."), `<button class="b">${ic("copy")}${t("Copy details")}</button>`),
+      noperm: es("lock-closed", t("You may not read platform-clusters"), t("Kubernetes tabs need k8s.read on this connection. Nobody gave you a role on it."), `<button class="b">${ic("copy")}${t("Copy access request")}</button>`),
+    }[kind];
+    const title = kind === "rbac" ? head(t("Secrets"), "", `<span class="mono">v1 · secrets</span> · ${t("namespace")} <b>kube-system</b> · ${CTX}`, "") : "";
+    return `<div class="pg">${title}<div class="pg-region"${title ? "" : ' style="border-top: 0"'}>${body}</div></div>`;
+  }
+  // An object tab: head, view tabs, then the view's bar and body.
+  function objPage(obj, view, o = {}) {
+    const kind = obj === "web" ? "deploy" : obj === "secret" ? "secret" : "pod";
+    let inner;
+    if (view === "Overview") inner = `<div class="pg-region">${obj === "web" ? overviewDeploy(o) : overviewPod()}</div>`;
+    else if (view === "YAML") { const y = yamlView(o.yaml ?? "read", o); inner = `${y.bar}${y.notice}<div class="pg-region" style="margin-top: 0; border-top: 0">${y.body}</div>`; }
+    else if (view === "Events") inner = `<div class="pg-region">${eventsTable()}</div>`;
+    else if (view === "Logs") inner = logsPage(o);
+    else if (view === "Terminal") inner = termPage(o);
+    else inner = secretData(o);
+    return `<div class="pg">${objHead(obj, o.user)}${stabs(kind, view, obj === "crashy" ? 5 : obj === "web" ? 2 : 0)}${inner}</div>`;
+  }
