@@ -104,10 +104,28 @@
 .mc .kgroup .gh .i { width: 14px; height: 14px; }
 .mc .kgroup .gh b { color: var(--by-color-fg-default); font-size: 12px; }
 .mc .kgroup.hot .gh b, .mc .kgroup.hot .gh .i { color: var(--by-color-accent-compound); }
-.mc .kgroup .gc { margin-inline-start: auto; font-weight: 600; }
+.mc .kgroup .gc { margin-inline-start: auto; font-weight: 600; flex-shrink: 0; }
+.mc .kgroup .gh > span:not(.gc):not(.kchip) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mc .kgroup .gh > .kchip, .mc .kgroup .gh > b, .mc .kgroup .gh > .i { flex-shrink: 0; }
 .mc .kgroup .gc.ok { color: var(--by-color-status-success-fg); }
 .mc .kgroup .gc.bad { color: var(--by-color-status-danger-fg); }
 .mc .kstage { position: absolute; left: 0; top: 0; width: calc(100% / 0.85); height: calc(100% / 0.85); transform-origin: 0 0; }
+.mc .kchip.shield { display: inline-flex; align-items: center; gap: 2px; background: color-mix(in srgb, var(--by-color-fg-muted) 14%, transparent); color: var(--by-color-fg-muted); }
+.mc .kchip.shield .i { width: 12px; height: 12px; }
+.mc .kgroup.dim { opacity: 0.45; }
+.mc .kgroup.polsel { border-color: var(--by-color-accent-compound); box-shadow: 0 0 0 3px color-mix(in srgb, var(--by-color-accent-compound) 20%, transparent); }
+.mc .kdim { opacity: 0.35; }
+.mc .kedge.allow { stroke: var(--by-color-status-success-fg); stroke-width: 1.75; }
+.mc .kallowf { fill: var(--by-color-status-success-fg); }
+.mc .dk.start { text-anchor: start; }
+.mc .dk.allow { fill: var(--by-color-status-success-fg); font-weight: 600; }
+/* The minimap: the whole map in small, the view as a frame */
+.mc .kmini { position: absolute; right: 14px; bottom: 64px; padding: 6px; border-radius: var(--by-radius-lg); background: color-mix(in srgb, var(--by-color-bg-layer) 88%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--by-color-border-subtle); box-shadow: var(--by-depth-8, none); line-height: 0; }
+.mc .kmini .mb, .mc .kmini .mg { fill: color-mix(in srgb, var(--by-color-fg-muted) 28%, transparent); }
+.mc .kmini .mg { fill: color-mix(in srgb, var(--by-color-fg-muted) 14%, transparent); stroke: color-mix(in srgb, var(--by-color-fg-muted) 35%, transparent); stroke-width: 0.6; }
+.mc .kmini .mon { fill: color-mix(in srgb, var(--by-color-accent-compound) 30%, transparent); stroke: var(--by-color-accent-compound); stroke-width: 0.6; }
+.mc .kmini .msel { fill: var(--by-color-accent-compound); }
+.mc .kmini .mview { fill: color-mix(in srgb, var(--by-color-accent-compound) 8%, transparent); stroke: var(--by-color-accent-compound); stroke-width: 1.25; }
 .mc .kgroup.warnb { border-color: color-mix(in srgb, var(--by-color-status-warning-fg) 45%, transparent); }
 .mc .kgroup .gc.warn { color: var(--by-color-status-warning-fg); }
 .mc .kgroup .gnote { position: absolute; left: 10px; top: 28px; white-space: nowrap; font-size: 11px; color: var(--by-color-fg-muted); }
@@ -188,7 +206,7 @@
 .mc .mside .mono:not(b) { font-size: var(--by-text-caption-1-size); }
 .mc .mside .note { display: flex; align-items: flex-start; gap: var(--by-space-inline-sm); margin: 0; color: var(--by-color-fg-muted); font-size: var(--by-text-caption-1-size); }
 .mc .mside .note .i { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
-@media (forced-colors: active) { .mc .knode.sel, .mc .kpod.hot { outline: 2px solid Highlight; } .mc .kbeam { stroke: Highlight; } }
+@media (forced-colors: active) { .mc .knode.sel, .mc .kpod.hot { outline: 2px solid Highlight; } .mc .kbeam, .mc .kmini .mview { stroke: Highlight; } }
 .mc .ov .tagset .tag { max-width: 100%; height: auto; min-height: var(--by-size-control-sm); white-space: normal; word-break: break-all; }
 /* Kubeconfig in Monaco (OQ 86) and the write-only row of a saved one (OQ 87) */
 .mc .kcbar { display: flex; align-items: center; gap: var(--by-space-inline-xs); margin-bottom: var(--by-space-stack-xs); }
