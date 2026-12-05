@@ -134,43 +134,43 @@
     </div>`;
   }
 
-  // ---------- Map of a namespace (OQ 84): flat. Each node is a frame holding its workloads; a pod is a tile filled to its memory use; traffic runs Ingress → Service → pods ----------
+  // ---------- Map of a namespace (OQ 84): GraphView left to right, Ingresses → Services → pods in their workload → nodes; the selected path is lit ----------
   function mapPage() {
     const tile = (icon) => `<span class="ktile">${ic(icon, "sm")}</span>`;
     const dot = (tone) => `<span class="sdot ${tone}"></span>`;
     const at2 = (x, y, w, h) => `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px`;
     const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
-    // Layout (px in the map): the node frame, its workload groups, pods 108 × 58 starting 48 px under a group's top; a Service's wire runs 6 px above its pods.
-    const NX = 370, NW = 392, GL = NX + 12, GW = NW - 24, HW = (GW - 12) / 2, PW = 108, PH = 58, PT = 48;
-    // [workload, kind, ready, tone, x, y, w, hot, pods: [name, memory % of its limit | null, used/limit, tone]]
-    const GROUPS = [["web", "Deployment", "3/3", "ok", GL, 72, GW, true, [["2xkqp", 36, "46/128 Mi"], ["7hzlm", 34, "44/128 Mi"], ["q9wtn", 33, "42/128 Mi"]]],
-      ["sidecar-demo", "Deployment", "1/1", "ok", GL, 200, HW, false, [["pq8rt", 37, "47/128 Mi"]]], ["log-agent", "DaemonSet", "1/1", "ok", GL + HW + 12, 200, HW, false, [["x7k2p", 48, "31/64 Mi"]]],
-      ["db", "StatefulSet", "1/1", "ok", GL, 328, HW, false, [["db-0", 92, "471/512 Mi", "bad"]]], ["crashy", "Deployment", "0/1", "bad", GL + HW + 12, 328, HW, false, [["lmn4x", null, "CrashLoopBackOff", "bad"]]]];
-    const podX = (g, i) => g[4] + 10 + i * (PW + 12);
-    const pod = (g, [name, mem, use, tone = "ok"], i) => `<div class="kpod ${tone}${g[7] ? " hot" : ""}${mem === null ? " empty" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${name}, ${mem === null ? t("restarting") : t("memory {n}% of its limit", { n: mem })}`)}" style="${at2(podX(g, i) - g[4], PT, PW, PH)}${mem === null ? "" : `; --fill: ${mem}%`}">
-        <span class="pn mono">${name}</span><span class="pv">${mem === null ? "↻ 37" : mem + "%"}</span><span class="pu mono">${use}</span></div>`;
-    const group = (g) => `<div class="kgroup${g[7] ? " hot" : ""}${g[3] === "bad" ? " bad" : ""}" role="group" aria-label="${g[1]} ${g[0]}" style="${at2(g[4], g[5], g[6], PT + PH + 10)}"><span class="gh"><b class="mono">${g[0]}</b><span>${g[1]}</span></span><span class="gc ${g[3]}">${g[2]}</span>${g[8].map((p, i) => pod(g, p, i)).join("")}</div>`;
-    const ghosts = `<div class="kgroup ghost" style="${at2(GL, 456, GW, 50)}"><span class="gh"><b class="mono">kube-system · ${t("{n} pods", { n: 5 })}</b><span>${t("Other namespaces on this node")}</span></span><span class="kghosts">${"<i></i>".repeat(5)}</span></div>`;
-    const node = `<div class="knodebox" role="treeitem" tabindex="-1" aria-label="Node k3s-server" style="${at2(NX, 20, NW, 498)}"><div class="kh">${tile("server")}<span class="kt"><b class="mono">k3s-server</b><span class="s">Node · CPU <b>28%</b> · ${t("Memory")} <b>40%</b> · <b>14/110</b> ${t("pods")}</span></span><span class="nstat">${dot("ok")}${t("Ready")}</span></div></div>`;
+    // Columns (px in the map) and pod rows: a group's title takes 32 px, then one 34 px row per pod every 40 px.
+    const SX = 196, SW = 136, GX = 364, GW = 250, NX = 628, NW = 136, PH = 34, row = (g, i) => g[4] + 32 + i * 40;
+    // [workload, kind, ready, tone, top, pods, on the selected path]
+    const GROUPS = [["web", "Deployment", "3/3", "ok", 48, ["web-6d8f9c7b5-2xkqp", "web-6d8f9c7b5-7hzlm", "web-6d8f9c7b5-q9wtn"], true], ["db", "StatefulSet", "1/1", "ok", 214, ["db-0"]],
+      ["crashy", "Deployment", "0/1", "bad", 300, ["crashy-5c7d9f8b6-lmn4x"]], ["sidecar-demo", "Deployment", "1/1", "ok", 386, ["sidecar-demo-7b9c6d5f4-pq8rt"]], ["log-agent", "DaemonSet", "1/1", "ok", 472, ["log-agent-x7k2p"]]];
+    const pod = (g, name, i) => { const r = PODS.find((p) => p[0] === name), bad = r[7] === "bad";
+      return `<div class="kpod ${r[7]}${g[6] ? " hot" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${name}, ${r[2]}`)}" style="${at2(8, row(g, i) - g[4], GW - 16, PH)}">${dot(r[7])}<span class="kt"><span class="pn mono">${name}</span><span class="ps${bad ? " bad" : ""}">${bad ? `${r[2]} · ↻ 37` : `${r[2]} · ${r[1]} · ${r[4]}`}</span></span></div>`; };
+    const group = (g) => `<div class="kgroup${g[6] ? " hot" : ""}${g[3] === "bad" ? " bad" : ""}" role="group" aria-label="${g[1]} ${g[0]}" style="${at2(GX, g[4], GW, 32 + g[5].length * 40 + 2)}"><span class="gh">${ic("box-multiple", "sm")}<b class="mono">${g[0]}</b><span>${g[1]}</span><span class="gc ${g[3]}">${g[2]}</span></span>${g[5].map((p, i) => pod(g, p, i)).join("")}</div>`;
+    const NODE_Y = 274, NODE_C = NODE_Y + 23;
 
-    // Wires: the selected Service's wire enters the web group, runs over its pods and drops into each; particles ride it.
-    const web = GROUPS[0], db = GROUPS[3], wireY = web[5] + PT - 6, dbY = db[5] + PT - 6;
-    const wire = (i) => `M332 127 C365 127 365 ${wireY} ${GL + 4} ${wireY} H${podX(web, i) + PW / 2} V${web[5] + PT}`;
-    const rays = web[8].map((_, i) => `<path class="kglow" d="${wire(i)}"/>`).join("") + web[8].map((_, i) => `<path id="kr${i + 1}" class="kbeam" d="${wire(i)}"/>`).join("");
-    const parts = ["kr0", "kr1", "kr2", "kr3"].map((id, i) => [0, 1].map((k) => `<circle r="2.6" class="kpart"><animateMotion dur="${i ? 1.6 : 1.4}s" begin="-${(k * (i ? 0.8 : 0.7) + i * 0.25).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`).join("")).join("");
+    // Edges: rules and EndpointSlices solid, spec.nodeName dashed; the selected path is a beam that particles ride.
+    const web = GROUPS[0], db = GROUPS[1];
+    // The Service's wire: out to a bus 16 px right of it, along the bus, then into each pod.
+    const wire = (i) => { const y = row(web, i) + PH / 2, b = SX + SW + 16, d = Math.sign(y - 138) * 6;
+      return d ? `M${SX + SW} 138 H${b - 6} Q${b} 138 ${b} ${138 + d} V${y - d} Q${b} ${y} ${b + 6} ${y} H${GX + 8}` : `M${SX + SW} 138 H${GX + 8}`; };
+    const runs = GROUPS.flatMap((g) => g[5].map((_, i) => `<path class="kedge run${g[6] ? " on" : ""}" d="${curve(GX + GW - 8, row(g, i) + PH / 2, NX, NODE_C)}"/>`)).join("");
+    const parts = ["kr0", "kr1", "kr2", "kr3"].map((id, i) => [0, 1].map((k) => `<circle r="2.6" class="kpart"><animateMotion dur="1.5s" begin="-${(k * 0.75 + i * 0.25).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`).join("")).join("");
     const svg = `<svg class="kedges" role="presentation">
-      <path class="kedge dim" d="M332 364 C365 364 365 ${dbY} ${GL + 4} ${dbY} H${podX(db, 0) + PW / 2} V${db[5] + PT}"/>
-      <path class="kedge warn" d="${curve(164, 210, 196, 219)}"/><path class="kedge warn" d="M264 242 V266"/><circle cx="264" cy="274" r="7" class="kvoid"/><path class="kvoid" d="M259.5 278.5 L268.5 269.5"/><text x="264" y="298" class="dk warn">${t("its selector matches no pod")}</text>
-      <path class="kglow" d="${curve(164, 186, 196, 127)}"/><path id="kr0" class="kbeam" d="${curve(164, 186, 196, 127)}"/>
-      ${rays}${parts}
+      ${runs}<path class="kedge dim" d="${curve(SX + SW, 261, GX + 8, row(db, 0) + PH / 2)}"/>
+      <path class="kedge warn" d="${curve(164, 210, SX, 343)}"/><path class="kedge warn" d="M264 366 V392"/><circle cx="264" cy="400" r="7" class="kvoid"/><path class="kvoid" d="M259.5 404.5 L268.5 395.5"/><text x="264" y="424" class="dk warn">${t("its selector matches no pod")}</text>
+      <path class="kglow" d="${curve(164, 186, SX, 138)}"/>${web[5].map((_, i) => `<path class="kglow" d="${wire(i)}"/>`).join("")}
+      <path id="kr0" class="kbeam" d="${curve(164, 186, SX, 138)}"/>${web[5].map((_, i) => `<path id="kr${i + 1}" class="kbeam" d="${wire(i)}"/>`).join("")}${parts}
     </svg>`;
 
-    const gate = `<div class="knode gate hot" role="treeitem" tabindex="-1" aria-label="Ingress web" style="${at2(16, 110, 148, 122)}"><div class="kh">${tile("globe")}<span class="kt"><b class="mono">web</b><span class="s">Ingress · traefik</span></span></div><span class="host">${ic("lock-closed", "sm")}<span class="mono">web.lab.example</span></span>
+    const cols = [[16, "Ingresses"], [SX, "Services"], [GX, "Workloads and pods"], [NX, "Nodes"]].map(([x, l]) => `<span class="kcol" style="left: ${x}px">${t(l)}</span>`).join("");
+    const gate = `<div class="knode gate hot" role="treeitem" tabindex="-1" aria-label="Ingress web" style="${at2(16, 104, 148, 122)}"><div class="kh">${tile("globe")}<span class="kt"><b class="mono">web</b><span class="s">Ingress · traefik</span></span></div><span class="host">${ic("lock-closed", "sm")}<span class="mono">web.lab.example</span></span>
       <div class="krule on"><span class="mono">/</span><span class="ar">→</span><span class="mono">web</span></div><div class="krule warn"><span class="mono">/api</span><span class="ar">→</span><span class="mono">report-api</span></div></div>`;
-    const cap = (y, name, sub, tone, o = {}) => `<div class="knode cap ${tone}${o.sel ? " sel" : ""}${o.dim ? " dim" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="Service ${name}" style="${at2(196, y, 136, 46)}"><div class="kh">${tile("link")}<span class="kt"><b class="mono">${name}</b><span class="s">${sub}</span></span>${dot(tone)}</div></div>`;
-    const caps = cap(104, "web", t("{n} endpoints", { n: 3 }), "ok", { sel: true }) + cap(196, "report-api", t("no endpoints"), "warn") + cap(341, "db", t("headless · :5432"), "ok", { dim: true });
-    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span title="${at(t("The tile is the limit, the fill is the use"))}"><span class="limkey"><span></span></span>${t("limit")}</span><span><span class="beamkey"></span>${t("traffic")}</span>
-      <span class="vsep"></span><span class="segb" role="radiogroup" aria-label="${t("Fill")}"><span class="sel">${t("Memory")}</span><span>CPU</span><span>${t("Off")}</span></span>
+    const cap = (y, name, sub, tone, o = {}) => `<div class="knode cap ${tone}${o.sel ? " sel" : ""}${o.dim ? " dim" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="Service ${name}" style="${at2(SX, y, SW, 46)}"><div class="kh">${tile("link")}<span class="kt"><b class="mono">${name}</b><span class="s">${sub}</span></span>${dot(tone)}</div></div>`;
+    const caps = cap(115, "web", t("{n} endpoints", { n: 3 }), "ok", { sel: true }) + cap(238, "db", t("headless · :5432"), "ok", { dim: true }) + cap(320, "report-api", t("no endpoints"), "warn");
+    const node = `<div class="knode" role="treeitem" tabindex="-1" aria-label="Node k3s-server" style="${at2(NX, NODE_Y, NW, 46)}"><div class="kh">${tile("server")}<span class="kt"><b class="mono">k3s-server</b><span class="s">Node · ${t("Ready")}</span></span></div></div>`;
+    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span><span class="beamkey"></span>${t("traffic")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge run key"/></svg>${t("runs on")}</span>
       <span class="vsep"></span><button class="b ib" aria-label="${t("Zoom out")}">${ic("subtract")}</button><span class="zoom mono">100%</span><button class="b ib" aria-label="${t("Zoom in")}">${ic("add")}</button><button class="b ib" aria-label="${t("Fit")}">${ic("arrow-reset")}</button></div>`;
 
     const step = (icon, kind, name, sub, last = false) => `<li class="${last ? "last" : ""}">${tile(icon)}<span class="kt"><span class="s">${kind}</span><b class="mono">${name}</b><span class="s">${sub}</span></span></li>`;
@@ -180,7 +180,7 @@
       <p class="note">${ic("info")}${t("Click a node to see its links, double-click or Enter to open it. Arrow keys follow the edges.")}</p></aside>`;
     const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div>${check(t("Nodes"), true)}${check(t("ReplicaSets"), false)}${check(t("Completed pods"), false)}<span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 14, c: 2 })}</span></div>`;
     return `<div class="pg">${head(t("Map of {n}", { n: "lab" }) + " " + liveTag(), "", `${t("Ingresses, Services, workloads, pods and nodes of namespace {n}", { n: "<b>lab</b>" })} · ${CTX}`, `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`)}${bar}
-      <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "lab" })}">${node}${GROUPS.map(group).join("")}${ghosts}${svg}${gate}${caps}${dock}</div>${side}</div>
+      <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "lab" })}">${cols}${svg}${GROUPS.map(group).join("")}${gate}${caps}${node}${dock}</div>${side}</div>
       <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 48213</span></div></div>`;
   }
 

@@ -121,5 +121,5 @@
     "{n} endpoints": "{n} endpoint", "headless · :5432": "headless · :5432", "{r} of {w} ready": "{r}/{w} sẵn sàng", "control-plane": "control-plane", "{n} pods of this namespace run here": "{n} pod của namespace này chạy ở đây",
     "traffic": "traffic", "How traffic reaches it": "Traffic đến đây thế nào", "selector {s}": "selector {s}", "{n} of {m} pods ready": "{n}/{m} pod sẵn sàng",
     // The map
-    "restarting": "đang khởi động lại", "memory {n}% of its limit": "bộ nhớ {n}% giới hạn", "Other namespaces on this node": "Namespace khác trên node này", "Fill": "Mức", "limit": "giới hạn", "pods": "pod", "The tile is the limit, the fill is the use": "Ô là giới hạn, phần màu là mức dùng", "Off": "Tắt",
+    "pods": "pod",
   };

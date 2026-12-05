@@ -88,49 +88,39 @@
 .mc .ctxl .def { font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); }
 .mc .paste { min-height: 132px; white-space: pre; font-family: var(--by-font-mono); font-size: var(--by-text-code-size); line-height: 18px; padding: var(--by-space-inset-sm); border: 1px solid var(--by-color-border-default); border-radius: var(--by-radius-md); background: var(--by-color-bg-inset); color: var(--by-color-fg-muted); overflow: hidden; }
 .mc .later { color: var(--by-color-fg-subtle); }
-/* Map of a namespace (OQ 84): flat, on an Aurora field; node frames, workload groups, pods filled to their memory use, traffic as light */
+/* Map of a namespace (OQ 84): GraphView columns on an Aurora field; the selected traffic path as light */
 .mc .kmap { position: relative; flex: 1; min-width: 0; overflow: hidden; background:
   radial-gradient(55% 50% at 30% 18%, color-mix(in srgb, var(--by-color-accent-compound) 20%, transparent), transparent 70%),
   radial-gradient(45% 45% at 88% 80%, color-mix(in srgb, var(--by-color-accent-compound) 12%, transparent), transparent 70%),
   var(--by-color-bg-canvas); }
 .mc .kmap::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(color-mix(in srgb, var(--by-color-fg-muted) 18%, transparent) 1px, transparent 1.3px); background-size: 22px 22px; mask-image: radial-gradient(70% 70% at 45% 45%, #000, transparent); -webkit-mask-image: radial-gradient(70% 70% at 45% 45%, #000, transparent); }
 .mc .kedges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-/* The node: a frame holding the workloads that run on it */
-.mc .knodebox { position: absolute; box-sizing: border-box; padding: 6px 12px; border-radius: var(--by-radius-xl, 12px); background: color-mix(in srgb, var(--by-color-bg-layer) 60%, transparent); border: 1px solid var(--by-color-border-default); box-shadow: var(--by-depth-4, none); }
-.mc .knodebox .kh { gap: var(--by-space-inline-md); }
-.mc .knodebox .kt { flex: 0 1 auto; margin-inline-end: auto; }
-.mc .nstat { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--by-color-fg-muted); white-space: nowrap; }
-.mc .knodebox .kt .s b { color: var(--by-color-fg-default); font-weight: 600; font-size: 11px; }
-/* A workload: its pods side by side under its name */
-.mc .kgroup { position: absolute; box-sizing: border-box; border-radius: var(--by-radius-lg); background: color-mix(in srgb, var(--by-color-fg-muted) 6%, transparent); border: 1px solid var(--by-color-border-subtle); }
-.mc .kgroup.hot { background: color-mix(in srgb, var(--by-color-accent-compound) 9%, transparent); border-color: color-mix(in srgb, var(--by-color-accent-compound) 55%, transparent); }
+.mc .kcol { position: absolute; top: 16px; font-size: 11px; font-weight: 600; color: var(--by-color-fg-muted); }
+/* A workload: its pods as rows under its name */
+.mc .kgroup { position: absolute; box-sizing: border-box; border-radius: var(--by-radius-lg); background: color-mix(in srgb, var(--by-color-bg-layer) 55%, transparent); border: 1px solid var(--by-color-border-subtle); }
+.mc .kgroup.hot { background: color-mix(in srgb, var(--by-color-accent-compound) 9%, var(--by-color-bg-canvas)); border-color: color-mix(in srgb, var(--by-color-accent-compound) 55%, transparent); box-shadow: 0 8px 28px color-mix(in srgb, var(--by-color-accent-compound) 18%, transparent); }
 .mc .kgroup.bad { border-color: color-mix(in srgb, var(--by-color-status-danger-fg) 45%, transparent); }
-.mc .kgroup.ghost { background: none; border-style: dashed; display: flex; align-items: center; justify-content: space-between; padding-inline: 10px; }
-.mc .kgroup .gh { position: absolute; left: 10px; right: 40px; top: 6px; display: flex; flex-direction: column; line-height: 1.3; font-size: 11px; color: var(--by-color-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mc .kgroup .gc { position: absolute; right: 10px; top: 6px; font-size: 11px; font-weight: 600; line-height: 1.3; }
-.mc .kgroup.ghost .gh { position: static; }
+.mc .kgroup .gh { position: absolute; left: 10px; right: 10px; top: 0; height: 32px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--by-color-fg-muted); white-space: nowrap; }
+.mc .kgroup .gh .i { width: 14px; height: 14px; }
 .mc .kgroup .gh b { color: var(--by-color-fg-default); font-size: 12px; }
-.mc .kgroup.hot .gh b { color: var(--by-color-accent-compound); }
+.mc .kgroup.hot .gh b, .mc .kgroup.hot .gh .i { color: var(--by-color-accent-compound); }
+.mc .kgroup .gc { margin-inline-start: auto; font-weight: 600; }
 .mc .kgroup .gc.ok { color: var(--by-color-status-success-fg); }
 .mc .kgroup .gc.bad { color: var(--by-color-status-danger-fg); }
-.mc .kghosts { display: flex; gap: 6px; }
-.mc .kghosts i { width: 18px; height: 18px; border-radius: 4px; border: 1px dashed color-mix(in srgb, var(--by-color-fg-muted) 60%, transparent); }
-/* A pod: the tile is its memory limit, the fill from the bottom is its use */
-.mc .kpod { --liq: var(--by-color-status-success-fg); --fill: 0%; position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 5px 8px 6px; border-radius: var(--by-radius-md); overflow: hidden; border: 1px solid var(--by-color-border-default);
-  background: linear-gradient(to top, color-mix(in srgb, var(--liq) 26%, transparent) var(--fill), transparent var(--fill)), var(--by-color-bg-layer); }
-.mc .kpod::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--fill); height: 1.5px; background: var(--liq); opacity: 0.6; }
-.mc .kpod.bad { --liq: var(--by-color-status-danger-fg); border-color: color-mix(in srgb, var(--by-color-status-danger-fg) 70%, transparent); }
-.mc .kpod.hot { border-color: var(--by-color-accent-compound); box-shadow: 0 0 0 2px color-mix(in srgb, var(--by-color-accent-compound) 22%, transparent); }
-.mc .kpod.empty { border-style: dashed; background: color-mix(in srgb, var(--by-color-status-danger-fg) 6%, var(--by-color-bg-layer)); }
-.mc .kpod.empty::after { display: none; }
-.mc .kpod > span { position: relative; z-index: 1; line-height: 1.2; white-space: nowrap; }
-.mc .kpod .pn { font-weight: 600; }
-.mc .kpod .pv { font-size: var(--by-text-body-1-size); font-weight: 600; font-variant-numeric: tabular-nums; }
-.mc .kpod.bad .pv { color: var(--by-color-status-danger-fg); }
-.mc .kmap .kpod .pu { font-size: 10px; color: var(--by-color-fg-muted); }
+/* A pod: one row, its status on the right */
+.mc .kpod { position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding-inline: 10px; border-radius: var(--by-radius-md); background: var(--by-color-bg-layer); border: 1px solid var(--by-color-border-subtle); }
+.mc .kpod.hot { border-color: var(--by-color-accent-compound); }
+.mc .kpod.bad { border-color: color-mix(in srgb, var(--by-color-status-danger-fg) 60%, transparent); background: color-mix(in srgb, var(--by-color-status-danger-fg) 7%, var(--by-color-bg-layer)); }
+.mc .kpod .kt { line-height: 1.2; }
+.mc .kpod .pn { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc .kpod .ps { font-size: 10.5px; color: var(--by-color-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc .kpod .ps.bad { color: var(--by-color-status-danger-fg); font-weight: 600; }
 /* Traffic */
 .mc .kedge { fill: none; stroke: var(--by-color-border-strong, var(--by-color-border-default)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mc .kedge.dim { opacity: 0.6; }
+.mc .kedge.run { stroke: color-mix(in srgb, var(--by-color-fg-muted) 45%, transparent); stroke-width: 1.25; stroke-dasharray: 4 3; }
+.mc .kedge.run.key { stroke: var(--by-color-fg-muted); }
+.mc .kedge.run.on { stroke: color-mix(in srgb, var(--by-color-accent-compound) 60%, var(--by-color-border-default)); }
 .mc .kedge.warn { stroke: var(--by-color-status-warning-fg); stroke-dasharray: 4 4; }
 .mc .kbeam { fill: none; stroke: var(--by-color-accent-compound); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .mc .kglow { fill: none; stroke: var(--by-color-accent-compound); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.14; }
@@ -167,8 +157,6 @@
 .mc .kdock > span:not(.vsep):not(.zoom):not(.segb) { display: inline-flex; align-items: center; gap: 6px; }
 .mc .kdock .vsep:first-of-type { margin-inline-start: auto; }
 .mc .kdock .zoom { font-size: 11px; min-width: 36px; text-align: center; }
-.mc .limkey { display: inline-flex; align-items: flex-end; width: 12px; height: 16px; box-sizing: border-box; border: 1px solid var(--by-color-fg-muted); border-radius: 2px; overflow: hidden; }
-.mc .limkey span { display: block; width: 100%; height: 45%; background: var(--by-color-status-success-solid); }
 .mc .beamkey { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--by-color-accent-compound) 50%, transparent), var(--by-color-accent-compound)); box-shadow: 0 0 6px color-mix(in srgb, var(--by-color-accent-compound) 50%, transparent); }
 .mc .mside { width: 300px; flex-shrink: 0; border-inline-start: 1px solid var(--by-color-border-subtle); padding: var(--by-space-inset-md) var(--by-space-inset-lg); display: flex; flex-direction: column; gap: var(--by-space-stack-lg); overflow: hidden; }
 .mc .mside-h { display: flex; align-items: center; gap: var(--by-space-inline-sm); }
@@ -183,7 +171,7 @@
 .mc .mside .mono:not(b) { font-size: var(--by-text-caption-1-size); }
 .mc .mside .note { display: flex; align-items: flex-start; gap: var(--by-space-inline-sm); margin: 0; color: var(--by-color-fg-muted); font-size: var(--by-text-caption-1-size); }
 .mc .mside .note .i { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
-@media (forced-colors: active) { .mc .knode.sel, .mc .kpod.hot { outline: 2px solid Highlight; } .mc .kbeam { stroke: Highlight; } .mc .kpod::after { background: CanvasText; } }
+@media (forced-colors: active) { .mc .knode.sel, .mc .kpod.hot { outline: 2px solid Highlight; } .mc .kbeam { stroke: Highlight; } }
 .mc .ov .tagset .tag { max-width: 100%; height: auto; min-height: var(--by-size-control-sm); white-space: normal; word-break: break-all; }
 /* Kubeconfig in Monaco (OQ 86) and the write-only row of a saved one (OQ 87) */
 .mc .kcbar { display: flex; align-items: center; gap: var(--by-space-inline-xs); margin-bottom: var(--by-space-stack-xs); }
