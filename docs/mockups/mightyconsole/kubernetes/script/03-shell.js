@@ -20,7 +20,7 @@
   function statusBar(user, state = "Connected", ctx = CTX) {
     return `<footer class="m-status">
       <span class="it fg">${mk("k8s", "sm")}Kubernetes · ${PROFILE} / ${ctx}</span><span class="it"><span class="dot${state === "Connected" ? "" : " off"}"></span>${t(state)}</span>
-      ${state === "Connected" ? `<span class="it">v1.31.4+k3s1 · lab-admin</span>` : ""}
+      ${state === "Connected" ? `<span class="it">${ctx === CTX ? "v1.31.4+k3s1 · lab-admin" : "v1.31.2 · ci-deployer"}</span>` : ""}
       <span class="flex"></span>
       <span class="it">${ic("person")}${P[user].n} · ${t(ROLE[user])}</span>
       <span class="it">${ic("server")}https://console.example.org</span>
@@ -34,14 +34,15 @@
   // The Kubernetes pane (§8.2): a profile is one kubeconfig, each context a child that connects by itself.
   const prow = (d, label, o = {}) => `<div class="m-row${o.sel ? " sel" : ""}${o.err ? " err" : ""}" role="treeitem" style="padding-inline-start: calc(var(--by-space-inline-sm) + ${d} * var(--by-space-4))">${o.chev ? ic(o.chev === "open" ? "chevron-down" : "chevron-right", "chev") : '<span class="sp"></span>'}${o.mark ? `<span class="markbox">${mk("k8s", "sm")}${o.mark === "on" ? '<span class="pd"></span>' : o.mark === "off" ? '<span class="pd off"></span>' : ""}</span>` : o.ctx ? `<span class="cdot ${o.ctx}"></span>` : o.icon ? ic(o.icon, "ri") : ""}<span>${label}</span>${o.star ? ic("star", "star", true) : ""}${o.meta ? `<span class="meta">${o.meta}</span>` : ""}</div>`;
   const nsRow = (d, ns) => `<div class="m-row" role="treeitem" style="padding-inline-start: calc(var(--by-space-inline-sm) + ${d} * var(--by-space-4))"><span class="sp"></span><span class="nssel" role="combobox" aria-label="${t("Namespace")}">${ic("stack", "sm")}<span class="t">${ns === "*" ? t("All namespaces") : ns}</span>${ic("chevron-down", "sm")}</span></div>`;
-  function pane({ sel = "pods", ns = "lab", crd = false, state = "on" } = {}) {
+  function pane({ sel = "pods", ns = "lab", crd = false, state = "on", ctx = CTX } = {}) {
     const on = state === "on";
     const far = ["svc", "ing", "nodes", "map", "top"].includes(sel); // Workloads and Config fold so the opened group fits
     const g = (label, open, kids) => prow(2, t(label), { chev: open ? "open" : "closed", icon: "folder" }) + (open ? kids.join("") : "");
     const r = (label, id, icon) => prow(3, label, { icon, sel: sel === id });
     const tree = [
       prow(0, PROFILE, { chev: "open", mark: on ? "on" : "off" }),
-      prow(1, CTX, { chev: on ? "open" : "closed", ctx: on ? "on" : state === "err" ? "bad" : "", sel: state === "err" }),
+      ...(ctx === CTX ? [] : [prow(1, CTX, { chev: "closed", ctx: "" })]),
+      prow(1, ctx, { chev: on ? "open" : "closed", ctx: on ? "on" : state === "err" ? "bad" : "", sel: state === "err" }),
       ...(on ? [nsRow(2, ns), prow(2, t("Map of {n}", { n: ns === "*" ? t("all namespaces") : ns }), { icon: "flow", sel: sel === "map" }), prow(2, t("Top"), { icon: "flash", sel: sel === "top" }),
         g("Workloads", !crd && !far, [r("Pods", "pods", "cube"), r("Deployments", "deploy", "box-multiple"), r("StatefulSets", "sts", "database"), r("DaemonSets", "ds", "server"), r("ReplicaSets", "rs", "stack"), r("Jobs", "jobs", "play"), r("CronJobs", "cron", "calendar-clock")]),
         g("Network", sel === "svc" || sel === "ing", [r("Services", "svc", "link"), r("Ingresses", "ing", "globe"), r("EndpointSlices", "eps", "plug-connected"), r("NetworkPolicies", "np", "shield")]),
@@ -55,7 +56,7 @@
           prow(3, "lab.example.com", { chev: "open", icon: "folder" }),
           prow(4, "Widgets", { icon: "braces" }),
         ])] : []),
-      prow(1, "staging-east", { chev: "closed", ctx: "" }),
+      ...(ctx === CTX ? [prow(1, "staging-east", { chev: "closed", ctx: "" })] : []),
       prow(1, "prod-eks", { chev: "closed", ctx: "bad", err: true, sel: state === "exec", meta: `<span title="${at(t("Exec plugins are off for this profile"))}">${ic("lock-closed", "sm")}</span>` }),
       prow(0, "dev-kind", { chev: "closed", mark: "off" }),
     ].join("");
@@ -82,6 +83,7 @@
     ing: { tool: "k8s", title: "web · Ingress" },
     node: { tool: "k8s", title: "k3s-server" },
     map: { tool: "k8s", title: t("Map · lab"), live: true },
+    mapshop: { tool: "k8s", title: t("Map · shop"), live: true },
     top: { tool: "k8s", title: t("Top · k3s-lab"), live: true },
   });
   const frame = ({ user = "alice", tab = "pods", page, overlay = "", state = "Connected", paneOpts = {}, tabs = ["pods", "web", "crashy"], ctx = CTX }) => {

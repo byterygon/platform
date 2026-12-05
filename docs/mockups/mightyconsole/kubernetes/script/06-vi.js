@@ -121,5 +121,8 @@
     "{n} endpoints": "{n} endpoint", "headless · :5432": "headless · :5432", "{r} of {w} ready": "{r}/{w} sẵn sàng", "control-plane": "control-plane", "{n} pods of this namespace run here": "{n} pod của namespace này chạy ở đây",
     "traffic": "traffic", "How traffic reaches it": "Traffic đến đây thế nào", "selector {s}": "selector {s}", "{n} of {m} pods ready": "{n}/{m} pod sẵn sàng",
     // The map
-    "pods": "pod",
+    "pods": "pod", "Map · shop": "Bản đồ · shop", "Config and storage": "Cấu hình và lưu trữ", "uses": "dùng", "Running · not ready": "Running · chưa sẵn sàng", "Pending · Unschedulable": "Pending · Unschedulable",
+    "+{n} more pods · Running": "+{n} pod nữa · Running", "{n} pods · Running · one on this node": "{n} pod · Running · một pod trên node này", "{n} pods · one per node": "{n} pod · mỗi node một pod",
+    "Last Job {a} ago · Complete · its pod is hidden": "Job gần nhất {a} trước · Complete · pod đang ẩn", "Kubelet stopped posting node status {a} ago.": "Kubelet ngừng gửi trạng thái node từ {a} trước.", "Pods of {n} on it": "Pod của {n} trên node này",
+    "Above 40 pods, edges to nodes are drawn only for what is selected; each pod row names its node.": "Trên 40 pod, cạnh tới node chỉ vẽ cho thứ đang chọn; mỗi dòng pod ghi tên node của nó.",
   };

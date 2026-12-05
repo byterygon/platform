@@ -184,6 +184,61 @@
       <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 48213</span></div></div>`;
   }
 
+  // ---------- A bigger map (OQ 84): namespace shop on staging-east, three nodes, config and storage, folded pods; node ip-10-20-3-52 (NotReady) selected ----------
+  function mapManyPage() {
+    const tile = (icon) => `<span class="ktile">${ic(icon, "sm")}</span>`;
+    const dot = (tone) => `<span class="sdot ${tone}"></span>`;
+    const at2 = (x, y, w, h) => `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px`;
+    const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
+    // Drawn at 1:1 on a stage the zoom scales (85% here). Columns: Ingresses, Services then config and storage, workloads with pod rows (title 28 px, a row every 36 px), nodes.
+    const SX = 204, SW = 180, GX = 412, GW = 276, NX = 728, NW = 160, PH = 30, BAD = "ip-10-20-3-52";
+    const row = (g, i) => g[3] + 28 + i * 36;
+    // Pod rows: [name, status, tone, node] or [null, folded text, tone, node or "" (on several nodes, one of them the selected one when hot)]
+    const GROUPS = [
+      ["storefront", "Deployment", "6/6", 48, "ok", [["storefront-7d9f8c6b5-x2k9p", "Running", "ok", "ip-10-20-1-14"], ["storefront-7d9f8c6b5-7h2kd", t("Running · not ready"), "warn", BAD], [null, t("+{n} more pods · Running", { n: 4 }), "ok", ""]], "HPA 3–10"],
+      ["api", "Deployment", "7/8", 198, "warn", [["api-5f8b7c9d4-k8d2m", t("Pending · Unschedulable"), "warn", ""], ["api-5f8b7c9d4-p4n7c", "Running", "ok", "ip-10-20-2-37"], [null, t("+{n} more pods · Running", { n: 6 }), "ok", ""]], "HPA 4–12"],
+      ["orders-worker", "Deployment", "4/4", 348, "ok", [[null, t("{n} pods · Running · one on this node", { n: 4 }), "ok", BAD]]],
+      ["postgres", "StatefulSet", "1/2", 426, "warn", [["postgres-0", "Running", "ok", "ip-10-20-2-37"], ["postgres-1", t("Running · not ready"), "warn", BAD]]],
+      ["node-exporter", "DaemonSet", "3/3", 540, "ok", [[null, t("{n} pods · one per node", { n: 3 }), "ok", BAD]]],
+    ];
+    const prow = (g, [name, st, tone, node], i) => { const hot = node === BAD, y = row(g, i) - g[3];
+      return name === null ? `<div class="kpod more${hot ? " onsel" : ""}" style="${at2(8, y, GW - 16, PH)}">${ic("stack", "sm")}<span class="ps">${st}</span></div>`
+        : `<div class="kpod ${tone}${hot ? " onsel" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${name}, ${st}`)}" style="${at2(8, y, GW - 16, PH)}">${dot(tone)}<span class="kt"><span class="pn mono">${name}</span><span class="ps${tone === "warn" ? " warn" : ""}">${st}${node ? ` · <span class="mono">${node}</span>` : ""}</span></span></div>`; };
+    const group = (g) => `<div class="kgroup${g[4] === "warn" ? " warnb" : ""}" role="group" aria-label="${g[1]} ${g[0]}" style="${at2(GX, g[3], GW, 28 + g[5].length * 36 + 4)}"><span class="gh">${ic("box-multiple", "sm")}<b class="mono">${g[0]}</b><span>${g[1]}</span>${g[6] ? `<span class="kchip">${g[6]}</span>` : ""}<span class="gc ${g[4]}">${g[2]}</span></span>${g[5].map((p, i) => prow(g, p, i)).join("")}</div>`;
+    const cron = `<div class="kgroup" role="group" aria-label="CronJob nightly-report" style="${at2(GX, 618, GW, 52)}"><span class="gh">${ic("calendar-clock", "sm")}<b class="mono">nightly-report</b><span>CronJob · <span class="mono">0 2 * * *</span></span></span><span class="gnote">${t("Last Job {a} ago · Complete · its pod is hidden", { a: "6h" })}</span></div>`;
+
+    const box = (x, y, w, icon, name, sub, tone = "", o = {}) => `<div class="knode ${tone}${o.sel ? " sel" : ""}${o.sm ? " sm" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="${name}" style="${at2(x, y, w, o.sm ? 40 : 46)}"><div class="kh">${tile(icon)}<span class="kt"><b class="mono">${name}</b><span class="s">${sub}</span></span>${tone ? dot(tone) : ""}</div></div>`;
+    const gate = `<div class="knode gate" role="treeitem" tabindex="-1" aria-label="Ingress shop" style="${at2(16, 60, 164, 122)}"><div class="kh">${tile("globe")}<span class="kt"><b class="mono">shop</b><span class="s">Ingress · nginx</span></span></div><span class="host">${ic("lock-closed", "sm")}<span class="mono">shop.staging.example</span></span>
+      <div class="krule"><span class="mono">/</span><span class="ar">→</span><span class="mono">storefront</span></div><div class="krule"><span class="mono">/api</span><span class="ar">→</span><span class="mono">api</span></div></div>`;
+    const svcs = [[60, "storefront", t("{n} endpoints", { n: 6 })], [120, "api", t("{n} endpoints", { n: 7 })], [180, "postgres", t("headless · :5432")], [240, "node-exporter", t("{n} endpoints", { n: 3 })]].map(([y, n, s]) => box(SX, y, SW, "link", n, s, "ok")).join("");
+    const conf = [[336, "document", "storefront-config", "ConfigMap"], [386, "key", "api-db-credentials", "Secret"], [436, "hard-drive", "data-postgres-0", "PVC · Bound · 20 GiB"], [486, "hard-drive", "data-postgres-1", "PVC · Bound · 20 GiB"]].map(([y, i, n, s]) => box(SX, y, SW, i, n, s, "", { sm: true })).join("");
+    const nodes = box(NX, 150, NW, "server", "ip-10-20-1-14", "Node · " + t("Ready"), "ok") + box(NX, 250, NW, "server", "ip-10-20-2-37", "Node · " + t("Ready"), "ok") + box(NX, 380, NW, "server", BAD, "Node · NotReady", "bad", { sel: true });
+    const cols = [[16, 16, "Ingresses"], [SX, 16, "Services"], [SX, 312, "Config and storage"], [GX, 16, "Workloads and pods"], [NX, 16, "Nodes"]].map(([x, y, l]) => `<span class="kcol" style="left: ${x}px; top: ${y}px">${t(l)}</span>`).join("");
+
+    // Edges: rules and Services to their workload (pods folded), config and storage to what mounts it (dotted), and only the selected node's runs-on edges.
+    const G = Object.fromEntries(GROUPS.map((g) => [g[0], g]));
+    const runs = GROUPS.flatMap((g) => g[5].map((p, i) => (p[3] === BAD ? `<path class="kedge run hot" d="${curve(GX + GW - 8, row(g, i) + PH / 2, NX, 403)}"/>` : ""))).join("");
+    const svg = `<svg class="kedges" role="presentation">
+      <path class="kedge" d="${curve(180, 136, SX, 83)}"/><path class="kedge" d="${curve(180, 160, SX, 143)}"/>
+      ${[[83, "storefront"], [143, "api"], [203, "postgres"], [263, "node-exporter"]].map(([y, g]) => `<path class="kedge" d="${curve(SX + SW, y, GX, G[g][3] + 14)}"/>`).join("")}
+      ${[[356, G.storefront[3] + 120], [406, G.api[3] + 120], [406, G["orders-worker"][3] + 50], [456, row(G.postgres, 0) + PH / 2], [506, row(G.postgres, 1) + PH / 2]].map(([y1, y2]) => `<path class="kedge uses" d="${curve(SX + SW, y1, GX, y2)}"/>`).join("")}
+      ${runs}
+    </svg>`;
+
+    const pods = [["storefront-7d9f8c6b5-7h2kd", "Running · not ready"], ["orders-worker-6c9d8b7f5-m3x8q", "Running · not ready"], ["postgres-1", "Running · not ready"], ["node-exporter-v2r7t", "Running · not ready"]];
+    const side = `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${tile("server")}<span class="kt"><b class="mono">${BAD}</b><span class="s">Node · NotReady</span></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>
+      ${al("bad", "error-circle", "NodeStatusUnknown", t("Kubelet stopped posting node status {a} ago.", { a: "4m" }))}
+      <div class="stack"><b>${t("Pods of {n} on it", { n: "shop" })}</b><ol class="trace">${pods.map(([n, s], i) => `<li class="${i === pods.length - 1 ? "last" : ""}">${tile("cube")}<span class="kt"><b class="mono">${n}</b><span class="s">${t(s)}</span></span></li>`).join("")}</ol></div>
+      <div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("open")}${t("Open")}</button><button class="b">${ic("code")}${t("Open YAML")}</button></div>
+      <p class="note">${ic("info")}${t("Above 40 pods, edges to nodes are drawn only for what is selected; each pod row names its node.")}</p></aside>`;
+    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge run key"/></svg>${t("runs on")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge uses key"/></svg>${t("uses")}</span>
+      <span class="vsep"></span><button class="b ib" aria-label="${t("Zoom out")}">${ic("subtract")}</button><span class="zoom mono">85%</span><button class="b ib" aria-label="${t("Zoom in")}">${ic("add")}</button><button class="b ib" aria-label="${t("Fit")}">${ic("arrow-reset")}</button></div>`;
+    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div>${check(t("Nodes"), true)}${check(t("Config and storage"), true)}${check(t("ReplicaSets"), false)}${check(t("Completed pods"), false)}<span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 58, c: 1 })}</span></div>`;
+    return `<div class="pg">${head(t("Map of {n}", { n: "shop" }) + " " + liveTag(), "", `${t("Ingresses, Services, workloads, pods and nodes of namespace {n}", { n: "<b>shop</b>" })} · staging-east`, `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`)}${bar}
+      <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "shop" })}"><div class="kstage" style="transform: scale(0.85)">${cols}${svg}${GROUPS.map(group).join("")}${cron}${gate}${svcs}${conf}${nodes}</div>${dock}</div>${side}</div>
+      <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 912044</span></div></div>`;
+  }
+
   const WEB_YAML = `apiVersion: apps/v1
 kind: Deployment
 metadata:
