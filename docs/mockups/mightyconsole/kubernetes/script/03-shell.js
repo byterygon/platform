@@ -36,17 +36,18 @@
   const nsRow = (d, ns) => `<div class="m-row" role="treeitem" style="padding-inline-start: calc(var(--by-space-inline-sm) + ${d} * var(--by-space-4))"><span class="sp"></span><span class="nssel" role="combobox" aria-label="${t("Namespace")}">${ic("stack", "sm")}<span class="t">${ns === "*" ? t("All namespaces") : ns}</span>${ic("chevron-down", "sm")}</span></div>`;
   function pane({ sel = "pods", ns = "lab", crd = false, state = "on" } = {}) {
     const on = state === "on";
+    const far = ["svc", "ing", "nodes", "map"].includes(sel); // Workloads and Config fold so the opened group fits
     const g = (label, open, kids) => prow(2, t(label), { chev: open ? "open" : "closed", icon: "folder" }) + (open ? kids.join("") : "");
     const r = (label, id, icon) => prow(3, label, { icon, sel: sel === id });
     const tree = [
       prow(0, PROFILE, { chev: "open", mark: on ? "on" : "off" }),
       prow(1, CTX, { chev: on ? "open" : "closed", ctx: on ? "on" : state === "err" ? "bad" : "", sel: state === "err" }),
-      ...(on ? [nsRow(2, ns),
-        g("Workloads", !crd, [r("Pods", "pods", "cube"), r("Deployments", "deploy", "box-multiple"), r("StatefulSets", "sts", "database"), r("DaemonSets", "ds", "server"), r("ReplicaSets", "rs", "stack"), r("Jobs", "jobs", "play"), r("CronJobs", "cron", "calendar-clock")]),
-        g("Network", false, []),
-        g("Config", !crd, [r("ConfigMaps", "cm", "document"), r("Secrets", "secrets", "key")]),
+      ...(on ? [nsRow(2, ns), prow(2, t("Map of {n}", { n: ns === "*" ? t("all namespaces") : ns }), { icon: "flow", sel: sel === "map" }),
+        g("Workloads", !crd && !far, [r("Pods", "pods", "cube"), r("Deployments", "deploy", "box-multiple"), r("StatefulSets", "sts", "database"), r("DaemonSets", "ds", "server"), r("ReplicaSets", "rs", "stack"), r("Jobs", "jobs", "play"), r("CronJobs", "cron", "calendar-clock")]),
+        g("Network", sel === "svc" || sel === "ing", [r("Services", "svc", "link"), r("Ingresses", "ing", "globe"), r("EndpointSlices", "eps", "plug-connected"), r("NetworkPolicies", "np", "shield")]),
+        g("Config", !crd && !far, [r("ConfigMaps", "cm", "document"), r("Secrets", "secrets", "key")]),
         g("Storage", false, []),
-        g("Cluster", false, []),
+        g("Cluster", sel === "nodes", [r("Namespaces", "nsl", "stack"), r("Nodes", "nodes", "server"), r("Events", "ev", "history")]),
         g("Custom resources", crd, [
           prow(3, "Widgets", { icon: "braces", sel: sel === "widgets", star: true, meta: "lab.example.com" }),
           prow(3, "helm.cattle.io", { chev: "closed", icon: "folder" }),
@@ -77,6 +78,10 @@
     secret: { tool: "k8s", title: "db-credentials" },
     apply: { tool: "k8s", title: t("Apply · k3s-lab") },
     prod: { tool: "k8s", title: "prod-eks" },
+    svc: { tool: "k8s", title: "web · Service" },
+    ing: { tool: "k8s", title: "web · Ingress" },
+    node: { tool: "k8s", title: "k3s-server" },
+    map: { tool: "k8s", title: t("Map · lab"), live: true },
   });
   const frame = ({ user = "alice", tab = "pods", page, overlay = "", state = "Connected", paneOpts = {}, tabs = ["pods", "web", "crashy"], ctx = CTX }) => {
     const list = [...new Set([...tabs, tab])].map((k) => ({ ...TABS()[k], sel: k === tab }));

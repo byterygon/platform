@@ -93,4 +93,17 @@
     "The cluster refused to list Secrets in kube-system": "Cluster từ chối liệt kê Secret trong kube-system",
     "Forbidden: user lab-reader may not list secrets in namespace kube-system (RBAC). Pick another namespace, or ask the cluster's admins for the list verb.": "Forbidden: user lab-reader không được list secret trong namespace kube-system (RBAC). Chọn namespace khác, hoặc xin quyền list từ admin của cluster.",
     "You may not read platform-clusters": "Bạn không được đọc platform-clusters", "Kubernetes tabs need k8s.read on this connection. Nobody gave you a role on it.": "Tab Kubernetes cần k8s.read trên kết nối này. Chưa ai cấp vai trò cho bạn.",
+    // Service, Ingress and Node overviews; the map (OQ 84, 85)
+    "Show on the map": "Xem trên bản đồ", "cluster-scoped": "cấp cluster", "class {c}": "class {c}",
+    "DNS name": "Tên DNS", "IP families": "Họ IP", "Session affinity": "Session affinity", "matches {n} pods": "khớp {n} pod", "Routed from": "Được định tuyến từ",
+    "Port": "Cổng", "Target port": "Cổng đích", "Protocol": "Giao thức", "Node port": "Node port", "Endpoints": "Endpoint", "{n} ready of {m}": "{n}/{m} sẵn sàng", "From EndpointSlice {s}": "Từ EndpointSlice {s}", "Address": "Địa chỉ",
+    "Class": "Class", "Default backend": "Backend mặc định", "Rules": "Quy tắc", "Host": "Host", "Path": "Đường dẫn", "Path type": "Kiểu đường dẫn", "Backend": "Backend", "{n} ready": "{n} sẵn sàng", "none ready": "không có endpoint sẵn sàng", "its selector matches no pod": "selector không khớp pod nào",
+    "Roles": "Vai trò", "Scheduling": "Lập lịch", "Schedulable": "Nhận pod mới", "Taints": "Taint", "Addresses": "Địa chỉ", "of {m} allowed": "trên tối đa {m}", "System": "Hệ thống", "OS": "Hệ điều hành", "Kernel": "Kernel", "Container runtime": "Container runtime", "Capacity": "Dung lượng", "Resource": "Tài nguyên", "Allocatable": "Có thể cấp phát",
+    "Map · lab": "Bản đồ · lab", "Map of {n}": "Bản đồ {n}", "Ingresses, Services, workloads, pods and nodes of namespace {n}": "Ingress, Service, workload, pod và node của namespace {n}",
+    "Find on the map": "Tìm trên bản đồ", "ReplicaSets": "ReplicaSet", "Completed pods": "Pod đã xong", "{n} objects · {c} completed pods hidden": "{n} đối tượng · ẩn {c} pod đã xong",
+    "Ingresses": "Ingress", "Services": "Service", "Workloads and pods": "Workload và pod", "Nodes": "Node", "no endpoints": "không có endpoint", "headless · 5432": "headless · 5432",
+    "Needs a look": "Cần xem", "Failing": "Đang lỗi", "runs on": "chạy trên", "Zoom out": "Thu nhỏ", "Zoom in": "Phóng to", "Fit": "Vừa khung",
+    "Selected on the map": "Đang chọn trên bản đồ", "Sends to": "Chuyển tới", "{n} pods of Deployment {d}, all ready": "{n} pod của Deployment {d}, đều sẵn sàng", "Runs on": "Chạy trên",
+    "Click a node to see its links, double-click or Enter to open it. Arrow keys follow the edges.": "Bấm một nút để xem các liên kết của nó, bấm đúp hoặc Enter để mở. Phím mũi tên đi theo các cạnh.",
+    "Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes": "Dựng trong trình duyệt từ các danh sách tab này đang theo dõi: Ingress, Service, EndpointSlice, pod và node",
   };

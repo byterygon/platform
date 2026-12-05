@@ -1,6 +1,6 @@
 {
   "id": "kubernetes",
-  "title": "Kubernetes: contexts, a live resource browser, YAML with server-side apply, logs, a terminal, scale, restart and delete",
+  "title": "Kubernetes: contexts, a live resource browser, a map of the namespace, YAML with server-side apply, logs, a terminal, scale, restart and delete",
   "tasks": [
     "TSK-82"
   ],
@@ -12,7 +12,7 @@
   "frameLinks": "?solo=<screen id>&theme=light|dark&density=comfortable|compact&lang=en|vi",
   "fonts": "none",
   "source": "parts written in git; the shell, page.css, monitor.css, icons, dark tokens, helpers and tail are the NATS monitor mockup's parts, used in place",
-  "sha256": "47634e64037866839e9d7a0e8a8bb2241d7763809d0929e8a500e693faf4972d",
+  "sha256": "e4b850f66d9b90aa99ea2a95db5babe8dd572a7b28c3946fba4dd33164c2815b",
   "parts": [
     "head.html",
     "../../../../packages/design-tokens/generated/default/tokens.css",

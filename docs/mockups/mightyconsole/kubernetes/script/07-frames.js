@@ -2,7 +2,9 @@
   const SCREENS = [];
   const add = (part, id, title, html, notes) => SCREENS.push({ part, id, title, html, notes });
   const list = (kind, o = {}, f = {}) => frame({ tab: kind, page: listPage(kind, { user: f.user, ...o }), ...f });
-  const obj = (o, view, opts = {}, f = {}) => frame({ tab: o === "web" ? "web" : o === "secret" ? "secret" : o === "crashy" ? "crashy" : "sidecar", page: objPage(o, view, { user: f.user, ...opts }), paneOpts: { sel: o === "web" ? "deploy" : o === "secret" ? "secrets" : "pods" }, ...f });
+  const TAB_OF = { web: "web", secret: "secret", crashy: "crashy", svc: "svc", ing: "ing", node: "node" };
+  const SEL_OF = { web: "deploy", secret: "secrets", svc: "svc", ing: "ing", node: "nodes" };
+  const obj = (o, view, opts = {}, f = {}) => frame({ tab: TAB_OF[o] ?? "sidecar", page: objPage(o, view, { user: f.user, ...opts }), paneOpts: { sel: SEL_OF[o] ?? "pods" }, ...f });
 
   // 1 Connect
   add("connect", "p-sheet", "Add a connection · a pasted kubeconfig lists its contexts (exec plugins off)",
@@ -45,6 +47,21 @@
   add("object", "o-pod", "Pod sidecar-demo · Overview with two containers",
     () => obj("sidecar", "Overview"),
     [["Pod", "<p>Containers with image, state, ready, restarts and ports, each with Logs and Terminal; node, IPs, QoS; the owner reference links to its ReplicaSet.</p>"]]);
+  add("object", "o-svc", "Service web · Overview with its ports and endpoints",
+    () => obj("svc", "Overview", {}, { tabs: ["pods", "ing", "svc"] }),
+    [["Service", "<p>§8.3: type, cluster IP, ports, selector, endpoints. The endpoints come from the Service's EndpointSlices (<code>kubernetes.io/service-name</code>), each with its pod and node as links.</p>"],
+     ["Routed from", "<p>Not in §8.3: the Ingresses whose rules name this Service, found in the Ingress list the context already loads. OQ 85.</p>"],
+     ["Show on the map", "<p>Opens the namespace's map with this Service selected (section 4, OQ 84).</p>"]]);
+  add("object", "o-ing", "Ingress web · Overview with two rules, one with no endpoints",
+    () => obj("ing", "Overview", {}, { tabs: ["pods", "svc", "ing"] }),
+    [["Rules", "<p>§8.3: host, path, path type and backend per rule; the backend links to its Service. The Endpoints column counts the ready addresses behind it, so <code>/api</code> shows at once that report-api's selector matches no pod.</p>"],
+     ["Ingress", "<p>Class, the address the controller published (<code>status.loadBalancer</code>), default backend, TLS hosts with their Secret as a link. Ingresses have no conditions, so no Conditions block.</p>"]]);
+  add("object", "o-node", "Node k3s-server · Overview: capacity, conditions, taints",
+    () => obj("node", "Overview", {}, { tabs: ["pods", "node"] }),
+    [["Node", "<p>§8.3: capacity and allocatable, conditions, taints; with roles (from the <code>node-role.kubernetes.io/*</code> labels), addresses, pod CIDR, kubelet, OS, kernel and container runtime from <code>status.nodeInfo</code>.</p>"],
+     ["Conditions", "<p>For MemoryPressure, DiskPressure and PIDPressure, False is the healthy value and is green.</p>"],
+     ["Pods", "<p>Not in §8.3: the count of pods on the node (a list with <code>spec.nodeName=k3s-server</code>), linking to Pods with that field selector. OQ 85.</p>"],
+     ["Actions", "<p>Delete asks for the typed name (§8.4). Cordon and drain come later, so they are not drawn.</p>"]]);
   add("object", "o-yaml", "YAML · read only, without managedFields",
     () => obj("web", "YAML"),
     [["YAML", "<p>Monaco (YAML) of the live object; the server sends JSON, the browser prints YAML. It follows the live object until Edit.</p>"]]);
@@ -52,7 +69,16 @@
     () => obj("crashy", "Events"),
     [["Events", "<p><code>k8s.events.forObject</code>: type, reason, message, count, first and last seen.</p>"]]);
 
-  // 4 Edit and apply
+  // 4 Map
+  add("map", "m-map", "Map of lab · Service web selected: its Ingress, its pods and their node light up",
+    () => frame({ tab: "map", page: mapPage(), paneOpts: { sel: "map" }, tabs: ["pods", "map"] }),
+    [["What it is", "<p>Not in DOC-21 (OQ 84): one tab per namespace, <code>k8s.map { namespace }</code>, opened from the tree's <i>Map of lab</i>, a Service's or Ingress's <i>Show on the map</i>, and the palette. Columns left to right: Ingresses → Services → pods inside their workload → nodes.</p>"],
+     ["Edges", "<p>Ingress → Service from the rules (labelled with the path); Service → pod from its EndpointSlices; pod → node from <code>spec.nodeName</code> (dashed, <i>runs on</i>). Workloads are the boxes, from the owner references (a ReplicaSet folds into its Deployment unless <i>ReplicaSets</i> is ticked).</p>"],
+     ["Colours", "<p>The left edge says the state: green ready, amber needs a look (report-api has no endpoints), red failing (crashy's pod). Text says it too, not only the colour.</p>"],
+     ["Selection", "<p>Clicking a node lights its path and dims the rest, and the side pane lists what it is routed from and sends to, with Open and Open YAML. Double-click or Enter opens it; arrow keys move along the edges (GraphView's keyboard).</p>"],
+     ["Data", "<p>No new RPC: the browser joins the lists the tab watches (Ingresses, Services, EndpointSlices, pods, nodes), so it stays live. Completed pods are hidden by default. Above 300 objects it asks to narrow with the search or a label selector instead of drawing.</p>"]]);
+
+  // 5 Edit and apply
   add("apply", "y-edit", "YAML · editing (replicas 5, image nginx:1.27.3)",
     () => obj("web", "YAML", { yaml: "edit" }),
     [["Edit", "<p>Edit makes the editor writable. Dry run and review… sends a server-side apply with <code>dryRun</code>.</p>"]]);
@@ -140,11 +166,12 @@
     ["connect", "1 · Connect", "A kubeconfig per profile, a context per connection"],
     ["lists", "2 · Resource lists", "kubectl's columns for every kind, live through the watch"],
     ["object", "3 · Object tab", "Overview, YAML and Events of one object"],
-    ["apply", "4 · Edit and apply", "Server-side apply, always after a dry run"],
-    ["actions", "5 · Scale, restart, delete", "Write actions run at once; destructive ones are confirmed"],
-    ["pod", "6 · Logs and terminal", "The LogViewer and the Terminal of packages/ui on a pod"],
-    ["secrets", "7 · Secrets", "Hidden until revealed, and the reveal is audited"],
-    ["states", "8 · Roles and states", "What a viewer and an operator see; loading, errors, refusals"],
+    ["map", "4 · Map", "How traffic reaches the pods of a namespace, and where they run"],
+    ["apply", "5 · Edit and apply", "Server-side apply, always after a dry run"],
+    ["actions", "6 · Scale, restart, delete", "Write actions run at once; destructive ones are confirmed"],
+    ["pod", "7 · Logs and terminal", "The LogViewer and the Terminal of packages/ui on a pod"],
+    ["secrets", "8 · Secrets", "Hidden until revealed, and the reveal is audited"],
+    ["states", "9 · Roles and states", "What a viewer and an operator see; loading, errors, refusals"],
   ];
   const params = new URLSearchParams(location.search);
   const read = (k, d) => { try { return localStorage.getItem("tsk82k8s-" + k) ?? d; } catch { return d; } };

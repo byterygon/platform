@@ -60,7 +60,7 @@
       <div class="mi danger" role="menuitem">${ic("delete", "sm")}<span>${t("Delete…")}</span></div></div>`;
 
   // ---------- Object tab (§8.3): Overview, YAML, Events; Logs and Terminal for pods ----------
-  const VIEWS = { pod: ["Overview", "YAML", "Events", "Logs", "Terminal"], deploy: ["Overview", "YAML", "Events"], secret: ["Data", "YAML", "Events"] };
+  const VIEWS = { pod: ["Overview", "YAML", "Events", "Logs", "Terminal"], deploy: ["Overview", "YAML", "Events"], secret: ["Data", "YAML", "Events"], svc: ["Overview", "YAML", "Events"], ing: ["Overview", "YAML", "Events"], node: ["Overview", "YAML", "Events"] };
   const stabs = (kind, view, evN) => `<div class="stabs" role="tablist">${VIEWS[kind].map((v) => `<span class="stab${v === view ? " sel" : ""}" role="tab">${t(v)}${v === "Events" && evN ? ` <span class="n">${evN}</span>` : ""}</span>`).join("")}</div>`;
   function objHead(obj, user = "alice") {
     if (obj === "web") {
@@ -70,13 +70,18 @@
       const del = user === "alice" ? `<button class="b">${ic("delete")}${t("Delete…")}</button>` : offBtn(`${ic("delete")}${t("Delete…")}`, need("k8s.destroy", t(ROLE[user])));
       return head("web", "Deployment", `<span class="mono">apps/v1</span> · ${t("namespace")} <b>lab</b> · ${CTX} · ${t("created {a} ago", { a: "3h12m" })}`, `<span style="position: relative; display: inline-flex">${scale}${w ? `<div class="tipbox" style="right: 0; top: calc(100% + 4px); width: 300px; z-index: 6"><b>${t("Scale…")}</b><span>${need("k8s.write", w)}</span></div>` : ""}</span>${restart}${del}<button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
     }
+    const more = `<button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`;
+    const onMap = `<button class="b subtle">${ic("flow")}${t("Show on the map")}</button>`;
+    if (obj === "svc") return head("web", "Service", `<span class="mono">v1</span> · ${t("namespace")} <b>lab</b> · ClusterIP · ${CTX}`, `${onMap}<button class="b">${ic("delete")}${t("Delete…")}</button>${more}`);
+    if (obj === "ing") return head("web", "Ingress", `<span class="mono">networking.k8s.io/v1</span> · ${t("namespace")} <b>lab</b> · ${t("class {c}", { c: "traefik" })} · ${CTX}`, `${onMap}<button class="b">${ic("delete")}${t("Delete…")}</button>${more}`);
+    if (obj === "node") return head("k3s-server", "Node", `<span class="mono">v1</span> · ${t("cluster-scoped")} · ${phase("Ready", "ok")} · ${CTX}`, `<button class="b">${ic("delete")}${t("Delete…")}</button>${more}`);
     if (obj === "secret") return head("db-credentials", "Secret", `<span class="mono">v1</span> · ${t("namespace")} <b>lab</b> · Opaque · ${t("{n} keys", { n: 3 })} · ${CTX}`, `<button class="b">${ic("delete")}${t("Delete…")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
     const name = obj === "crashy" ? "crashy-5c7d9f8b6-lmn4x" : "sidecar-demo-7b9c6d5f4-pq8rt";
     const st = obj === "crashy" ? phase("CrashLoopBackOff", "bad") : phase("Running", "ok");
     return head(`<span class="mono">${name}</span>`, "Pod", `<span class="mono">v1</span> · ${t("namespace")} <b>lab</b> · ${st} · ${CTX}`, `<button class="b">${ic("delete")}${t("Delete…")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`);
   }
   const tags = (list) => `<span class="tagset">${list.map((x) => `<span class="tag lock mono">${x}</span>`).join("")}</span>`;
-  const condTable = (rows) => `<table class="tbl tight" aria-label="${t("Conditions")}"><thead><tr><th>${t("Type")}</th><th>${t("Status")}</th><th>${t("Reason")}</th><th>${t("Last change")}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1] === "True" ? phase("True", "ok") : phase(r[1], "warn")}</td><td class="muted">${r[2]}</td><td class="muted">${t("{a} ago", { a: r[3] })}</td></tr>`).join("")}</tbody></table>`;
+  const condTable = (rows) => `<table class="tbl tight" aria-label="${t("Conditions")}"><thead><tr><th>${t("Type")}</th><th>${t("Status")}</th><th>${t("Reason")}</th><th>${t("Last change")}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${phase(r[1], r[4] ?? (r[1] === "True" ? "ok" : "warn"))}</td><td class="muted">${r[2]}</td><td class="muted">${t("{a} ago", { a: r[3] })}</td></tr>`).join("")}</tbody></table>`;
   function overviewDeploy(o = {}) {
     const desired = o.scaled ? 5 : 3, ready = o.scaled ? 3 : 3;
     const pods = o.scaled ? [...PODS.filter((p) => p[0].startsWith("web")), ["web-6d8f9c7b5-v2c8n", "0/1", "ContainerCreating", "0", "4s", "", "", "warn"], ["web-6d8f9c7b5-zk5rb", "0/1", "ContainerCreating", "0", "4s", "", "", "warn"]] : PODS.filter((p) => p[0].startsWith("web"));
@@ -97,6 +102,88 @@
       <div class="full"><h4>${t("Conditions")}</h4>${condTable([["PodReadyToStartContainers", "True", "", "3h11m"], ["Initialized", "True", "", "3h11m"], ["Ready", "True", "", "3h11m"], ["ContainersReady", "True", "", "3h11m"], ["PodScheduled", "True", "", "3h11m"]])}</div>
     </div>`;
   }
+  // §8.3 kind blocks: services (type, cluster IP, ports, selector, endpoints), ingresses (rules), nodes (capacity and allocatable, conditions, taints).
+  const tbl = (label, cols, rows) => `<table class="tbl tight" aria-label="${label}"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const meta = (uid, age, labels, extra = "") => `<div><h4>${t("Metadata")}</h4><dl class="kv"><dt>UID</dt><dd class="mono">${uid}</dd><dt>${t("Created")}</dt><dd>${t("{a} ago", { a: age })}</dd><dt>${t("Labels")}</dt><dd>${tags(labels)}</dd>${extra}</dl></div>`;
+  function overviewSvc() {
+    const web = PODS.filter((p) => p[0].startsWith("web"));
+    return `<div class="ov">
+      <div><h4>Service</h4><dl class="kv"><dt>${t("Type")}</dt><dd>ClusterIP</dd><dt>Cluster IP</dt><dd class="mono">10.43.112.7</dd><dt>${t("DNS name")}</dt><dd class="mono">web.lab.svc.cluster.local</dd><dt>${t("IP families")}</dt><dd>IPv4 · SingleStack</dd><dt>${t("Session affinity")}</dt><dd>None</dd><dt>${t("Selector")}</dt><dd>${tags(["app=web"])} <span class="muted">${t("matches {n} pods", { n: 3 })}</span></dd></dl></div>
+      ${meta("2b9e61d4-8c03-4f7a-a1e5-9d6c40b7f218", "3h12m", ["app=web"], `<dt>${t("Routed from")}</dt><dd>Ingress ${lnk("web")} · <span class="muted mono">web.lab.example /</span></dd><dt>${t("Owner")}</dt><dd class="muted">${t("none")}</dd>`)}
+      <div class="full"><h4>${t("Ports")} <span class="n">1</span></h4>${tbl(t("Ports"), [t("Name"), t("Port"), t("Target port"), t("Protocol"), t("Node port")], [["<b>http</b>", '<span class="mono">80</span>', '<span class="mono">8080</span> <span class="muted">(http)</span>', "TCP", '<span class="muted">—</span>']])}</div>
+      <div class="full"><h4>${t("Endpoints")} <span class="n">${t("{n} ready of {m}", { n: 3, m: 3 })}</span><span class="flex"></span><span class="muted" style="font-weight: var(--by-font-weight-regular)">${t("From EndpointSlice {s}", { s: '<span class="mono">web-x9k2d</span>' })}</span></h4>${tbl(t("Endpoints"), [t("Address"), t("Ready"), t("Pod"), t("Node")], web.map((p) => [`<span class="mono">${p[5]}:8080</span>`, phase("True", "ok"), lnk(`<span class="mono">${p[0]}</span>`), lnk(p[6])]))}</div>
+    </div>`;
+  }
+  function overviewIng() {
+    return `<div class="ov">
+      <div><h4>Ingress</h4><dl class="kv"><dt>${t("Class")}</dt><dd>traefik</dd><dt>${t("Address")}</dt><dd class="mono">172.20.0.2</dd><dt>${t("Default backend")}</dt><dd class="muted">${t("none")}</dd><dt>TLS</dt><dd><span class="mono">web.lab.example</span> · Secret ${lnk('<span class="mono">web-tls</span>')}</dd></dl></div>
+      ${meta("5f0a7c3e-2d18-4b96-8e4f-c1a9b2d06e73", "3h12m", ["app=web"], `<dt>${t("Annotations")}</dt><dd>${tags(["traefik.ingress.kubernetes.io/router.entrypoints=websecure"])}</dd>`)}
+      <div class="full"><h4>${t("Rules")} <span class="n">2</span></h4>${tbl(t("Rules"), [t("Host"), t("Path"), t("Path type"), t("Backend"), t("Endpoints")], [
+        ['<span class="mono">web.lab.example</span>', '<span class="mono">/</span>', "Prefix", `Service ${lnk("web")}<span class="mono">:80</span>`, phase(t("{n} ready", { n: 3 }), "ok")],
+        ['<span class="mono">web.lab.example</span>', '<span class="mono">/api</span>', "Prefix", `Service ${lnk("report-api")}<span class="mono">:8080</span>`, `${phase(t("none ready"), "warn")} · <span class="muted">${t("its selector matches no pod")}</span>`]])}</div>
+    </div>`;
+  }
+  function overviewNode() {
+    return `<div class="ov">
+      <div><h4>Node</h4><dl class="kv"><dt>${t("Roles")}</dt><dd>${tags(["control-plane", "master"])}</dd><dt>${t("Scheduling")}</dt><dd>${t("Schedulable")}</dd><dt>${t("Taints")}</dt><dd>${tags(["dedicated=lab:PreferNoSchedule"])}</dd><dt>${t("Addresses")}</dt><dd><span class="mono">172.20.0.2</span> <span class="muted">InternalIP</span> · <span class="mono">k3s-server</span> <span class="muted">Hostname</span></dd><dt>Pod CIDR</dt><dd class="mono">10.42.0.0/24</dd><dt>${t("Pods")}</dt><dd>${lnk(t("{n} pods", { n: 9 }))} <span class="muted">${t("of {m} allowed", { m: 110 })}</span></dd></dl></div>
+      <div><h4>${t("System")}</h4><dl class="kv"><dt>Kubelet</dt><dd class="mono">v1.31.4+k3s1</dd><dt>${t("OS")}</dt><dd>Ubuntu 24.04.1 LTS · <span class="mono">linux/arm64</span></dd><dt>${t("Kernel")}</dt><dd class="mono">6.8.0-49-generic</dd><dt>${t("Container runtime")}</dt><dd class="mono">containerd://1.7.23-k3s2</dd><dt>UID</dt><dd class="mono">a7d3f2c1-6e48-4b0a-9c25-08f1e3b7d946</dd><dt>${t("Created")}</dt><dd>${t("{a} ago", { a: "3h20m" })}</dd></dl></div>
+      <div><h4>${t("Capacity")}</h4>${tbl(t("Capacity"), [t("Resource"), t("Capacity"), t("Allocatable")], [["cpu", "4", "4"], ["memory", "7.75 GiB", "7.75 GiB"], ["ephemeral-storage", "61.2 GiB", "59.5 GiB"], ["pods", "110", "110"], ["hugepages-2Mi", "0", "0"]].map((r) => [r[0], `<span class="mono">${r[1]}</span>`, `<span class="mono">${r[2]}</span>`]))}</div>
+      <div><h4>${t("Conditions")}</h4>${condTable([["Ready", "True", "KubeletReady", "3h20m"], ["MemoryPressure", "False", "KubeletHasSufficientMemory", "3h20m", "ok"], ["DiskPressure", "False", "KubeletHasNoDiskPressure", "3h20m", "ok"], ["PIDPressure", "False", "KubeletHasSufficientPID", "3h20m", "ok"]])}</div>
+      <div class="full"><h4>${t("Labels")} <span class="n">6</span></h4>${tags(["kubernetes.io/arch=arm64", "kubernetes.io/os=linux", "kubernetes.io/hostname=k3s-server", "node-role.kubernetes.io/control-plane=true", "node-role.kubernetes.io/master=true", "node.kubernetes.io/instance-type=k3s"])}</div>
+    </div>`;
+  }
+
+  // ---------- Map of a namespace (OQ 84, not in DOC-21): Ingress → Service → pods in their workload → node, drawn as GraphView draws ----------
+  function mapPage() {
+    const W = 140, H = 46, PW = 204, PH = 38;
+    const box = (id, x, y, w, h, icon, kind, name, sub, tone, o = {}) => ({ id, x, y, w, h, html: `<div class="mn ${tone}${o.sel ? " sel" : ""}${o.dim ? " dim" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="${kind} ${name}" style="left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px">${ic(icon, "ri")}<span class="tt"><b class="mono">${name}</b><span class="s">${sub}</span></span></div>` });
+    const rel = new Set(["ing-web", "svc-web", "web-1", "web-2", "web-3"]);
+    const groups = [["web", "Deployment", "3/3", "ok", 20, ["web-6d8f9c7b5-2xkqp", "web-6d8f9c7b5-7hzlm", "web-6d8f9c7b5-q9wtn"]], ["db", "StatefulSet", "1/1", "ok", 214, ["db-0"]], ["crashy", "Deployment", "0/1", "bad", 312, ["crashy-5c7d9f8b6-lmn4x"]], ["sidecar-demo", "Deployment", "1/1", "ok", 410, ["sidecar-demo-7b9c6d5f4-pq8rt"]], ["log-agent", "DaemonSet", "1/1", "ok", 508, ["log-agent-x7k2p"]]];
+    const GX = 372, NX = 628;
+    const nodes = [
+      box("ing-web", 16, 95, W, H, "globe", "Ingress", "web", "web.lab.example", "ok", { dim: false }),
+      box("svc-web", 196, 95, W, H, "link", "Service", "web", "ClusterIP · 80→8080", "ok", { sel: true }),
+      box("svc-api", 196, 171, W, H, "link", "Service", "report-api", t("no endpoints"), "warn", { dim: true }),
+      box("svc-db", 196, 241, W, H, "link", "Service", "db", t("headless · 5432"), "ok", { dim: true }),
+      box("node", NX, 276, 132, H, "server", "Node", "k3s-server", "Ready · 9 pods", "ok", { dim: true }),
+    ];
+    let gboxes = "";
+    const pods = [];
+    for (const [name, kind, ready, tone, top, list] of groups) {
+      const dim = name !== "web";
+      gboxes += `<div class="mgp${dim ? " dim" : ""}" style="left: ${GX}px; top: ${top}px; width: ${PW + 16}px; height: ${30 + list.length * (PH + 8)}px"><span class="gh">${ic("box-multiple", "sm")}<span>${kind}</span><b class="mono">${name}</b><span class="ph-${tone}">${ready}</span></span></div>`;
+      list.forEach((p, i) => {
+        const row = PODS.find((r) => r[0] === p);
+        const id = name === "web" ? `web-${i + 1}` : name;
+        pods.push({ id, ...box(id, GX + 8, top + 30 + i * (PH + 8), PW, PH, "cube", "Pod", p, `${row[1]} · ${row[2]}`, row[7], { dim: !rel.has(id) }) });
+      });
+    }
+    const all = [...nodes, ...pods];
+    const at2 = (id) => all.find((n) => n.id === id);
+    const edge = (a, b, o = {}) => {
+      const A = at2(a), B = at2(b), x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = B.x, y2 = B.y + B.h / 2, mx = (x1 + x2) / 2;
+      const hot = rel.has(a) && rel.has(b);
+      return `<path class="me${hot ? " hot" : ""}${o.dash ? " dash" : ""}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2 - 6} ${y2}" marker-end="url(#mk${hot ? "h" : ""})"/>${o.label ? `<text x="${x1 + (x2 - x1) * 0.4}" y="${y1 + (y2 - y1) * 0.4 - 7}" text-anchor="middle" class="ml${hot ? " hot" : ""}">${o.label}</text>` : ""}`;
+    };
+    const edges = [edge("ing-web", "svc-web", { label: "/" }), edge("ing-web", "svc-api", { label: "/api" }), edge("svc-web", "web-1"), edge("svc-web", "web-2"), edge("svc-web", "web-3"), edge("svc-db", "db"),
+      ...pods.map((p) => edge(p.id, "node", { dash: true }))].join("");
+    const svg = `<svg class="medges" width="800" height="600" aria-hidden="true"><defs><marker id="mk" viewBox="0 0 8 8" refX="2" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="mkf"/></marker><marker id="mkh" viewBox="0 0 8 8" refX="2" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="mkf hot"/></marker></defs>${edges}</svg>`;
+    const cols = [[16, "Ingresses"], [196, "Services"], [GX, "Workloads and pods"], [NX, "Nodes"]].map(([x, l]) => `<span class="mcol" style="left: ${x}px">${t(l)}</span>`).join("");
+    const legend = `<div class="mleg"><span><span class="sw ok"></span>${t("Ready")}</span><span><span class="sw warn"></span>${t("Needs a look")}</span><span><span class="sw bad"></span>${t("Failing")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="me dash"/></svg>${t("runs on")}</span></div>`;
+    const zoom = `<div class="mzoom"><button class="b ib" aria-label="${t("Zoom out")}">${ic("subtract")}</button><button class="b ib" aria-label="${t("Zoom in")}">${ic("add")}</button><button class="b ib" aria-label="${t("Fit")}">${ic("arrow-reset")}</button></div>`;
+    const side = `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${ic("link")}<b>web</b>${bdg("neu", "Service")}<span class="flex"></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>
+      <dl class="kv"><dt>${t("Type")}</dt><dd>ClusterIP</dd><dt>Cluster IP</dt><dd class="mono">10.43.112.7</dd><dt>${t("Ports")}</dt><dd class="mono">80→8080/TCP</dd><dt>${t("Selector")}</dt><dd>${tags(["app=web"])}</dd></dl>
+      <div class="stack"><b>${t("Routed from")}</b><span>Ingress ${lnk("web")} · <span class="mono">web.lab.example /</span></span></div>
+      <div class="stack"><b>${t("Sends to")}</b><span>${t("{n} pods of Deployment {d}, all ready", { n: 3, d: lnk("web") })}</span></div>
+      <div class="stack"><b>${t("Runs on")}</b><span>Node ${lnk("k3s-server")}</span></div>
+      <div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("open")}${t("Open")}</button><button class="b">${ic("code")}${t("Open YAML")}</button></div>
+      <p class="note">${ic("info")}${t("Click a node to see its links, double-click or Enter to open it. Arrow keys follow the edges.")}</p></aside>`;
+    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div>${check(t("Nodes"), true)}${check(t("ReplicaSets"), false)}${check(t("Completed pods"), false)}<span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 14, c: 2 })}</span></div>`;
+    return `<div class="pg">${head(t("Map of {n}", { n: "lab" }) + " " + liveTag(), "", `${t("Ingresses, Services, workloads, pods and nodes of namespace {n}", { n: "<b>lab</b>" })} · ${CTX}`, `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`)}${bar}
+      <div class="pg-region" style="flex-direction: row"><div class="mcanvas" role="tree" aria-label="${t("Map of {n}", { n: "lab" })}">${cols}${svg}${gboxes}${all.map((n) => n.html).join("")}${legend}${zoom}</div>${side}</div>
+      <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 48213</span></div></div>`;
+  }
+
   const WEB_YAML = `apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -319,9 +406,10 @@ spec:
   }
   // An object tab: head, view tabs, then the view's bar and body.
   function objPage(obj, view, o = {}) {
-    const kind = obj === "web" ? "deploy" : obj === "secret" ? "secret" : "pod";
+    const kind = obj === "web" ? "deploy" : ["secret", "svc", "ing", "node"].includes(obj) ? obj : "pod";
+    const OV = { web: () => overviewDeploy(o), svc: overviewSvc, ing: overviewIng, node: overviewNode };
     let inner;
-    if (view === "Overview") inner = `<div class="pg-region">${obj === "web" ? overviewDeploy(o) : overviewPod()}</div>`;
+    if (view === "Overview") inner = `<div class="pg-region">${(OV[obj] ?? overviewPod)()}</div>`;
     else if (view === "YAML") { const y = yamlView(o.yaml ?? "read", o); inner = `${y.bar}${y.notice}<div class="pg-region" style="margin-top: 0; border-top: 0">${y.body}</div>`; }
     else if (view === "Events") inner = `<div class="pg-region">${eventsTable()}</div>`;
     else if (view === "Logs") inner = logsPage(o);
