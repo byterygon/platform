@@ -185,13 +185,13 @@
   }
 
   // ---------- A bigger map (OQ 84): namespace shop on staging-east, three nodes, config and storage, network policies, folded pods ----------
-  // o.policy: NetworkPolicy allow-api-to-postgres selected, zoom 100% and panned, with the minimap; otherwise node ip-10-20-3-52 (NotReady) selected at 85% (fit).
+  // o.policy: "in" selects NetworkPolicy allow-api-to-postgres, "out" selects api-egress (with blocked edges); both at zoom 100%, panned, with the minimap. Otherwise node ip-10-20-3-52 (NotReady) is selected at 85% (fit).
   function mapManyPage(o = {}) {
     const tile = (icon) => `<span class="ktile">${ic(icon, "sm")}</span>`;
     const dot = (tone) => `<span class="sdot ${tone}"></span>`;
     const at2 = (x, y, w, h) => `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px`;
     const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
-    const pol = !!o.policy;
+    const pol = !!o.policy, out = o.policy === "out";
     // Drawn at 1:1 on a stage the zoom scales and pans. Columns: Ingresses, Services then config and storage then network policies, workloads with pod rows (title 28 px, a row every 36 px), nodes.
     const SX = 204, SW = 184, GX = 412, GW = 284, NX = 728, NW = 160, PH = 30, BAD = "ip-10-20-3-52", PAN = pol ? [-110, -120] : [0, 0];
     const row = (g, i) => g[3] + 28 + i * 36;
@@ -204,13 +204,14 @@
       ["postgres", "StatefulSet", "1/2", 426, "warn", [["postgres-0", "Running", "ok", "ip-10-20-2-37"], ["postgres-1", t("Running · not ready"), "warn", BAD]], "", 2],
       ["node-exporter", "DaemonSet", "3/3", 540, "ok", [[null, t("{n} pods · one per node", { n: 3 }), "ok", BAD]], "", 1],
     ];
-    const LIT = new Set(["api", "orders-worker", "postgres"]); // what the selected policy names
+    const LIT = new Set(out ? ["api", "postgres"] : ["api", "orders-worker", "postgres"]); // what the selected policy names
+    const BLOCK = new Set(out ? ["storefront", "node-exporter"] : []); // Services in shop the selected pods may not reach
     const prow = (g, [name, st, tone, node], i) => { const hot = !pol && node === BAD, y = row(g, i) - g[3];
       return name === null ? `<div class="kpod more${hot ? " onsel" : ""}" style="${at2(8, y, GW - 16, PH)}">${ic("stack", "sm")}<span class="ps">${st}</span></div>`
         : `<div class="kpod ${tone}${hot ? " onsel" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${name}, ${st}`)}" style="${at2(8, y, GW - 16, PH)}">${dot(tone)}<span class="kt"><span class="pn mono">${name}</span><span class="ps${tone === "warn" ? " warn" : ""}">${st}${node ? ` · <span class="mono">${node}</span>` : ""}</span></span></div>`; };
     const shield = (n) => `<span class="kchip shield" title="${at(t("Selected by {n} network policies", { n }))}">${ic("shield", "sm")}${n}</span>`;
-    const group = (g) => { const h = 28 + g[5].length * 36 + 4; MM.push([GX, g[3], GW, h, pol && LIT.has(g[0]) ? "on" : "g"]);
-      return `<div class="kgroup${g[4] === "warn" ? " warnb" : ""}${pol && !LIT.has(g[0]) ? " dim" : ""}${pol && g[0] === "postgres" ? " polsel" : ""}" role="group" aria-label="${g[1]} ${g[0]}" style="${at2(GX, g[3], GW, h)}"><span class="gh">${ic("box-multiple", "sm")}<b class="mono">${g[0]}</b><span>${g[1]}</span>${g[6] ? `<span class="kchip">${g[6]}</span>` : ""}${shield(g[7])}<span class="gc ${g[4]}">${g[2]}</span></span>${g[5].map((p, i) => prow(g, p, i)).join("")}</div>`; };
+    const group = (g) => { const h = 28 + g[5].length * 36 + 4; MM.push([GX, g[3], GW, h, BLOCK.has(g[0]) ? "bad" : pol && LIT.has(g[0]) ? "on" : "g"]);
+      return `<div class="kgroup${g[4] === "warn" ? " warnb" : ""}${pol && !LIT.has(g[0]) && !BLOCK.has(g[0]) ? " dim" : ""}${BLOCK.has(g[0]) ? " blocked" : ""}${pol && g[0] === (out ? "api" : "postgres") ? " polsel" : ""}" role="group" aria-label="${g[1]} ${g[0]}" style="${at2(GX, g[3], GW, h)}"><span class="gh">${ic("box-multiple", "sm")}<b class="mono">${g[0]}</b><span>${g[1]}</span>${g[6] ? `<span class="kchip">${g[6]}</span>` : ""}${shield(g[7])}<span class="gc ${g[4]}">${g[2]}</span></span>${g[5].map((p, i) => prow(g, p, i)).join("")}</div>`; };
     MM.push([GX, 618, GW, 52, "g"]);
     const cron = `<div class="kgroup${pol ? " dim" : ""}" role="group" aria-label="CronJob nightly-report" style="${at2(GX, 618, GW, 52)}"><span class="gh">${ic("calendar-clock", "sm")}<b class="mono">nightly-report</b><span>CronJob · <span class="mono">0 2 * * *</span></span>${shield(1)}</span><span class="gnote">${t("Last Job {a} ago · Complete · its pod is hidden", { a: "6h" })}</span></div>`;
 
@@ -221,25 +222,35 @@
       <div class="krule"><span class="mono">/</span><span class="ar">→</span><span class="mono">storefront</span></div><div class="krule"><span class="mono">/api</span><span class="ar">→</span><span class="mono">api</span></div></div>`;
     const svcs = [[60, "storefront", t("{n} endpoints", { n: 6 })], [120, "api", t("{n} endpoints", { n: 7 })], [180, "postgres", t("headless · :5432")], [240, "node-exporter", t("{n} endpoints", { n: 3 })]].map(([y, n, s]) => box(SX, y, SW, "link", n, s, "ok", { dim: pol })).join("");
     const conf = [[322, "document", "storefront-config", "ConfigMap"], [366, "key", "api-db-credentials", "Secret"], [410, "hard-drive", "data-postgres-0", "PVC · Bound · 20 GiB"], [454, "hard-drive", "data-postgres-1", "PVC · Bound · 20 GiB"]].map(([y, i, n, s]) => box(SX, y, SW, i, n, s, "", { sm: true, dim: pol })).join("");
-    const pols = [[534, "default-deny-ingress", t("Ingress · all pods")], [578, "allow-ingress-nginx", t("Ingress · {n} workloads", { n: 2 })], [622, "allow-api-to-postgres", "Ingress · postgres"]].map(([y, n, s]) => box(SX, y, SW, "shield", n, s, "", { sm: true, sel: pol && n === "allow-api-to-postgres", dim: pol && n !== "allow-api-to-postgres" })).join("");
-    const nodes = box(NX, 150, NW, "server", "ip-10-20-1-14", "Node · " + t("Ready"), "ok", { dim: pol }) + box(NX, 250, NW, "server", "ip-10-20-2-37", "Node · " + t("Ready"), "ok", { dim: pol }) + box(NX, 380, NW, "server", BAD, "Node · NotReady", "bad", { sel: !pol, dim: pol });
-    const cols = [[16, 16, "Ingresses"], [SX, 16, "Services"], [SX, 300, "Config and storage"], [SX, 512, "Network policies"], [GX, 16, "Workloads and pods"], [NX, 16, "Nodes"]].map(([x, y, l]) => `<span class="kcol" style="left: ${x}px; top: ${y}px">${t(l)}</span>`).join("");
+    const PSEL = out ? "api-egress" : "allow-api-to-postgres", PY = out ? 672 : 630; // the selected policy and its box's middle
+    const pols = [[526, "default-deny-ingress", t("Ingress · all pods")], [568, "allow-ingress-nginx", t("Ingress · {n} workloads", { n: 2 })], [610, "allow-api-to-postgres", "Ingress · postgres"], [652, "api-egress", "Egress · api"]].map(([y, n, s]) => box(SX, y, SW, "shield", n, s, "", { sm: true, sel: pol && n === PSEL, dim: pol && n !== PSEL })).join("");
+    const outside = out ? box(NX + 6, 352, NW - 6, "stack", "kube-dns", "kube-system · DNS") + box(NX + 6, 408, NW - 6, "globe", "203.0.113.0/24", "ipBlock · TCP 443") : "";
+    const NY = out ? [150, 206, 262] : [150, 250, 380]; // with an Egress policy selected the nodes close up to make room for Outside shop
+    const nodes = box(NX, NY[0], NW, "server", "ip-10-20-1-14", "Node · " + t("Ready"), "ok", { dim: pol }) + box(NX, NY[1], NW, "server", "ip-10-20-2-37", "Node · " + t("Ready"), "ok", { dim: pol }) + box(NX, NY[2], NW, "server", BAD, "Node · NotReady", "bad", { sel: !pol, dim: pol });
+    const cols = [[16, 16, "Ingresses"], [SX, 16, "Services"], [SX, 300, "Config and storage"], [SX, 506, "Network policies"], [GX, 16, "Workloads and pods"], [NX, 16, "Nodes"], ...(out ? [[NX + 6, 330, "Outside shop"]] : [])].map(([x, y, l]) => `<span class="kcol" style="left: ${x}px; top: ${y}px">${t(l)}</span>`).join("");
 
     // Edges: rules and Services to their workload (pods folded), config and storage to what mounts it (dotted), the selected node's runs-on edges,
     // or the selected policy: the pods it applies to (beam) and who it lets in (green arcs on the right of the workloads).
     const G = Object.fromEntries(GROUPS.map((g) => [g[0], g]));
     const runs = pol ? "" : GROUPS.flatMap((g) => g[5].map((p, i) => (p[3] === BAD ? `<path class="kedge run hot" d="${curve(GX + GW - 8, row(g, i) + PH / 2, NX, 403)}"/>` : ""))).join("");
     const arc = (y1, y2, out) => `M${GX + GW} ${y1} C${GX + GW + out} ${y1} ${GX + GW + out} ${y2} ${GX + GW + 8} ${y2}`;
-    const allow = pol ? `<path class="kglow" d="${curve(SX + SW, 642, GX, G.postgres[3] + 14)}"/><path class="kbeam" d="${curve(SX + SW, 642, GX, G.postgres[3] + 14)}"/>
+    const beam = (y2) => `<path class="kglow" d="${curve(SX + SW, PY, GX, y2)}"/><path class="kbeam" d="${curve(SX + SW, PY, GX, y2)}"/>`;
+    // A blocked edge: red dashed, a ✕ where it turns; drawn to the Services of the namespace the selected pods may not reach.
+    const block = (y1, y2, w) => `<path class="kedge block" d="${arc(y1, y2, w)}" marker-end="url(#kblock)"/><g class="kx" transform="translate(${GX + GW + 0.75 * w} ${(y1 + y2) / 2})"><circle r="7"/><path d="M-3 -3 L3 3 M3 -3 L-3 3"/></g>`;
+    const allow = out ? `${beam(G.api[3] + 14)}
+      <path class="kedge allow" d="${arc(G.api[3] + 100, G.postgres[3] + 40, 16)}" marker-end="url(#kallow)"/>
+      <path class="kedge allow" d="${curve(GX + GW, G.api[3] + 112, NX + 4, 375)}" marker-end="url(#kallow)"/><path class="kedge allow" d="${curve(GX + GW, G.api[3] + 122, NX + 4, 431)}" marker-end="url(#kallow)"/>
+      ${block(G.api[3] + 20, G.storefront[3] + 100, 22)}${block(G.api[3] + 132, G["node-exporter"][3] + 14, 34)}`
+      : pol ? `${beam(G.postgres[3] + 14)}
       <path class="kedge allow" d="${arc(G.api[3] + 70, G.postgres[3] + 40, 34)}" marker-end="url(#kallow)"/><path class="kedge allow" d="${arc(G["orders-worker"][3] + 34, G.postgres[3] + 52, 20)}" marker-end="url(#kallow)"/>
       <text x="${GX + GW + 30}" y="${G["orders-worker"][3] - 8}" class="dk allow start">TCP 5432</text>` : "";
-    const svg = `<svg class="kedges" role="presentation"><defs><marker id="kallow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="kallowf"/></marker></defs>
+    const svg = `<svg class="kedges" role="presentation"><defs><marker id="kallow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="kallowf"/></marker><marker id="kblock" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="kblockf"/></marker></defs>
       <g class="${pol ? "kdim" : ""}"><path class="kedge" d="${curve(180, 136, SX, 83)}"/><path class="kedge" d="${curve(180, 160, SX, 143)}"/>
       ${[[83, "storefront"], [143, "api"], [203, "postgres"], [263, "node-exporter"]].map(([y, g]) => `<path class="kedge" d="${curve(SX + SW, y, GX, G[g][3] + 14)}"/>`).join("")}
       ${[[342, G.storefront[3] + 120], [386, G.api[3] + 120], [386, G["orders-worker"][3] + 50], [430, row(G.postgres, 0) + PH / 2], [474, row(G.postgres, 1) + PH / 2]].map(([y1, y2]) => `<path class="kedge uses" d="${curve(SX + SW, y1, GX, y2)}"/>`).join("")}</g>
       ${runs}${allow}
     </svg>`;
-    const stage = `${cols}${svg}${GROUPS.map(group).join("")}${cron}${gate}${svcs}${conf}${pols}${nodes}`;
+    const stage = `${cols}${svg}${GROUPS.map(group).join("")}${cron}${gate}${svcs}${conf}${pols}${nodes}${outside}`;
 
     // The minimap: shown when the map is larger than the view; the frame is what the view shows, drag it to pan.
     const K = 0.19, VW = 777, VH = 580;
@@ -248,7 +259,14 @@
 
     const nodePods = [["storefront-7d9f8c6b5-7h2kd", "Running · not ready"], ["orders-worker-6c9d8b7f5-m3x8q", "Running · not ready"], ["postgres-1", "Running · not ready"], ["node-exporter-v2r7t", "Running · not ready"]];
     const li = (rows) => `<ol class="trace">${rows.map(([icon, n, s], i) => `<li class="${i === rows.length - 1 ? "last" : ""}">${tile(icon)}<span class="kt"><b class="mono">${n}</b><span class="s">${s}</span></span></li>`).join("")}</ol>`;
-    const side = pol
+    const side = out
+      ? `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${tile("shield")}<span class="kt"><b class="mono">api-egress</b><span class="s">NetworkPolicy · Egress</span></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>
+      <div class="stack"><b>${t("Applies to")}</b>${li([["box-multiple", "api", `<span class="mono">app=api</span> · ${t("{n} pods", { n: 8 })}`]])}</div>
+      <div class="stack"><b>${t("Lets out")}</b>${li([["box-multiple", "postgres", "TCP 5432"], ["stack", "kube-dns", `kube-system · UDP 53, TCP 53`], ["globe", "203.0.113.0/24", "ipBlock · TCP 443"]])}</div>
+      <div class="stack"><b class="bad">${t("Blocked")}</b>${li([["link", "storefront", `TCP 8080 · ${t("not in the Egress rules")}`], ["link", "node-exporter", `TCP 9100 · ${t("not in the Egress rules")}`]])}</div>
+      <p class="note">${ic("info")}<span>${t("Blocked edges are drawn to the Services of {n} that these pods may not reach. Any other address not listed is refused too.", { n: "shop" })}</span></p>
+      <div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("open")}${t("Open")}</button><button class="b">${ic("code")}${t("Open YAML")}</button></div></aside>`
+      : pol
       ? `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${tile("shield")}<span class="kt"><b class="mono">allow-api-to-postgres</b><span class="s">NetworkPolicy · Ingress</span></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>
       <div class="stack"><b>${t("Applies to")}</b>${li([["box-multiple", "postgres", `<span class="mono">app=postgres</span> · ${t("{n} pods", { n: 2 })}`]])}</div>
       <div class="stack"><b>${t("Lets in, on TCP 5432")}</b>${li([["box-multiple", "api", `<span class="mono">app=api</span> · ${t("{n} pods", { n: 8 })}`], ["box-multiple", "orders-worker", `<span class="mono">app=orders-worker</span> · ${t("{n} pods", { n: 4 })}`]])}</div>
@@ -259,9 +277,9 @@
       <div class="stack"><b>${t("Pods of {n} on it", { n: "shop" })}</b>${li(nodePods.map(([n, s]) => ["cube", n, t(s)]))}</div>
       <div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("open")}${t("Open")}</button><button class="b">${ic("code")}${t("Open YAML")}</button></div>
       <p class="note">${ic("info")}${t("Above 40 pods, edges to nodes are drawn only for what is selected; each pod row names its node.")}</p></aside>`;
-    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge run key"/></svg>${t("runs on")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge uses key"/></svg>${t("uses")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge allow"/></svg>${t("allowed in")}</span>
+    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge run key"/></svg>${t("runs on")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge uses key"/></svg>${t("uses")}</span>${pol ? `<span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge allow"/></svg>${t("allowed")}</span><span><svg width="22" height="8" aria-hidden="true"><path d="M0 4 H22" class="kedge block"/></svg>${t("blocked")}</span>` : ""}
       <span class="vsep"></span><button class="b ib" aria-label="${t("Zoom out")}">${ic("subtract")}</button><span class="zoom mono">${pol ? "100%" : "85%"}</span><button class="b ib" aria-label="${t("Zoom in")}">${ic("add")}</button><button class="b ib" aria-label="${t("Fit")}">${ic("arrow-reset")}</button></div>`;
-    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div><button class="b" aria-haspopup="menu" title="${at(t("Nodes, Config and storage, Network policies shown; ReplicaSets and Completed pods hidden"))}">${ic("eye")}${t("Show: {n} of {m}", { n: 3, m: 5 })}${ic("chevron-down", "sm")}</button><span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 61, c: 1 })}</span></div>`;
+    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div><button class="b" aria-haspopup="menu" title="${at(t("Nodes, Config and storage, Network policies shown; ReplicaSets and Completed pods hidden"))}">${ic("eye")}${t("Show: {n} of {m}", { n: 3, m: 5 })}${ic("chevron-down", "sm")}</button><span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 62, c: 1 })}</span></div>`;
     return `<div class="pg">${head(t("Map of {n}", { n: "shop" }) + " " + liveTag(), "", `${t("Ingresses, Services, workloads, pods and nodes of namespace {n}", { n: "<b>shop</b>" })} · staging-east`, `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`)}${bar}
       <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "shop" })}"><div class="kstage" style="transform: ${pol ? `translate(${PAN[0]}px, ${PAN[1]}px)` : "scale(0.85)"}">${stage}</div>${minimap}${dock}</div>${side}</div>
       <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 912044</span></div></div>`;

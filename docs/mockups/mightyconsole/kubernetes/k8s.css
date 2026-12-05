@@ -117,6 +117,13 @@
 .mc .kdim { opacity: 0.35; }
 .mc .kedge.allow { stroke: var(--by-color-status-success-fg); stroke-width: 1.75; }
 .mc .kallowf { fill: var(--by-color-status-success-fg); }
+.mc .kedge.block { stroke: var(--by-color-status-danger-fg); stroke-width: 1.75; stroke-dasharray: 5 4; }
+.mc .kblockf { fill: var(--by-color-status-danger-fg); }
+.mc .kx circle { fill: var(--by-color-bg-canvas); stroke: var(--by-color-status-danger-fg); stroke-width: 1.5; }
+.mc .kx path { stroke: var(--by-color-status-danger-fg); stroke-width: 1.75; stroke-linecap: round; }
+.mc .kgroup.blocked { border: 1px dashed var(--by-color-status-danger-fg); }
+.mc .kmini .mbad { fill: color-mix(in srgb, var(--by-color-status-danger-fg) 22%, transparent); stroke: var(--by-color-status-danger-fg); stroke-width: 0.6; }
+.mc .mside .stack b.bad { color: var(--by-color-status-danger-fg); }
 .mc .dk.start { text-anchor: start; }
 .mc .dk.allow { fill: var(--by-color-status-success-fg); font-weight: 600; }
 /* The minimap: the whole map in small, the view as a frame */
@@ -189,7 +196,7 @@
 .mc .krule.on { color: var(--by-color-accent-compound); font-weight: 600; background: color-mix(in srgb, var(--by-color-accent-compound) 8%, transparent); }
 .mc .krule.warn { color: var(--by-color-status-warning-fg); }
 .mc .kdock { position: absolute; left: 12px; right: 14px; bottom: 12px; display: flex; align-items: center; gap: var(--by-space-inline-lg); padding: 2px 2px 2px var(--by-space-inline-md); border-radius: var(--by-radius-lg); background: color-mix(in srgb, var(--by-color-bg-layer) 85%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--by-color-border-subtle); box-shadow: var(--by-depth-8, none); font-size: var(--by-text-caption-1-size); color: var(--by-color-fg-muted); }
-.mc .kdock > span:not(.vsep):not(.zoom):not(.segb) { display: inline-flex; align-items: center; gap: 6px; }
+.mc .kdock > span:not(.vsep):not(.zoom):not(.segb) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mc .kdock .vsep:first-of-type { margin-inline-start: auto; }
 .mc .kdock .zoom { font-size: 11px; min-width: 36px; text-align: center; }
 .mc .beamkey { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--by-color-accent-compound) 50%, transparent), var(--by-color-accent-compound)); box-shadow: 0 0 6px color-mix(in srgb, var(--by-color-accent-compound) 50%, transparent); }
