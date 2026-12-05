@@ -50,7 +50,7 @@
   add("object", "o-svc", "Service web · Overview with its ports and endpoints",
     () => obj("svc", "Overview", {}, { tabs: ["pods", "ing", "svc"] }),
     [["Service", "<p>§8.3: type, cluster IP, ports, selector, endpoints. The endpoints come from the Service's EndpointSlices (<code>kubernetes.io/service-name</code>), each with its pod and node as links.</p>"],
-     ["Routed from", "<p>Not in §8.3: the Ingresses whose rules name this Service, found in the Ingress list the context already loads. OQ 85.</p>"],
+     ["Routed from", "<p>Not in §8.3: the Ingresses whose rules name this Service, found in the Ingress list the context already loads. OQ 85, decided: drawn as is.</p>"],
      ["Show on the map", "<p>Opens the namespace's map with this Service selected (section 4, OQ 84).</p>"]]);
   add("object", "o-ing", "Ingress web · Overview with two rules, one with no endpoints",
     () => obj("ing", "Overview", {}, { tabs: ["pods", "svc", "ing"] }),
@@ -60,7 +60,7 @@
     () => obj("node", "Overview", {}, { tabs: ["pods", "node"] }),
     [["Node", "<p>§8.3: capacity and allocatable, conditions, taints; with roles (from the <code>node-role.kubernetes.io/*</code> labels), addresses, pod CIDR, kubelet, OS, kernel and container runtime from <code>status.nodeInfo</code>.</p>"],
      ["Conditions", "<p>For MemoryPressure, DiskPressure and PIDPressure, False is the healthy value and is green.</p>"],
-     ["Pods", "<p>Not in §8.3: the count of pods on the node (a list with <code>spec.nodeName=k3s-server</code>), linking to Pods with that field selector. OQ 85.</p>"],
+     ["Pods", "<p>Not in §8.3: the count of pods on the node (a list with <code>spec.nodeName=k3s-server</code>), linking to Pods with that field selector. OQ 85, decided: drawn as is.</p>"],
      ["Actions", "<p>Delete asks for the typed name (§8.4). Cordon and drain come later, so they are not drawn.</p>"]]);
   add("object", "o-yaml", "YAML · read only, without managedFields",
     () => obj("web", "YAML"),
@@ -72,7 +72,7 @@
   // 4 Map
   add("map", "m-map", "Map of lab · Service web selected: its Ingress, its pods and their node light up",
     () => frame({ tab: "map", page: mapPage(), paneOpts: { sel: "map" }, tabs: ["pods", "map"] }),
-    [["What it is", "<p>Not in DOC-21 (OQ 84): one tab per namespace, <code>k8s.map { namespace }</code>, opened from the tree's <i>Map of lab</i>, a Service's or Ingress's <i>Show on the map</i>, and the palette. Columns left to right: Ingresses → Services → pods inside their workload → nodes.</p>"],
+    [["What it is", "<p>OQ 84, decided by Uy Son on 2026-12-05: built in TSK-82. One tab per namespace, <code>k8s.map { namespace }</code>, opened from the tree's <i>Map of lab</i>, a Service's or Ingress's <i>Show on the map</i>, and the palette. Columns left to right: Ingresses → Services → pods inside their workload → nodes.</p>"],
      ["Edges", "<p>Ingress → Service from the rules (labelled with the path); Service → pod from its EndpointSlices; pod → node from <code>spec.nodeName</code> (dashed, <i>runs on</i>). Workloads are the boxes, from the owner references (a ReplicaSet folds into its Deployment unless <i>ReplicaSets</i> is ticked).</p>"],
      ["Colours", "<p>The left edge says the state: green ready, amber needs a look (report-api has no endpoints), red failing (crashy's pod). Text says it too, not only the colour.</p>"],
      ["Selection", "<p>Clicking a node lights its path and dims the rest, and the side pane lists what it is routed from and sends to, with Open and Open YAML. Double-click or Enter opens it; arrow keys move along the edges (GraphView's keyboard).</p>"],

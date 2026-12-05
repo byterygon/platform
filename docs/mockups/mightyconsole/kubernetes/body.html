@@ -36,8 +36,8 @@
       <li><b>The Apply tab.</b> Opened from a context's menu (Apply YAML…) and the palette. Documents without a namespace go to the Select's namespace (the tree's, by default). Apply stays off until a dry run has run on the current text. <span class="tagq">a-result</span></li>
       <li><b>Vietnamese terms</b> not in the glossary: Kubernetes nouns (Pod, Deployment, Secret, namespace, context) stay English as kubectl prints them; Dry run = Chạy thử, Reveal values = Hiện giá trị, Previous = Container trước. TSK-82 adds a <code>k8s</code> namespace to the i18n files. <span class="tagq">all</span></li>
       <li><b>Icons.</b> Fluent stand-ins (cube for pods, box-multiple for deployments, key for secrets, braces for custom resources); the UI picks the ones it vendors. <span class="tagq">all</span></li>
-      <li><b>A map of the namespace.</b> Not in DOC-21: a <code>k8s.map { namespace }</code> tab drawing Ingresses → Services → pods in their workloads → nodes with GraphView, built in the browser from the watched lists (no new RPC), live, at most 300 objects. Uy Son asked for it on 2026-12-05; is it in TSK-82 or a later task? <span class="tagq">m-map</span></li>
-      <li><b>Links §8.3 does not list.</b> A Service's <i>Routed from</i> (the Ingresses naming it) and a node's pod count (a list by <code>spec.nodeName</code>), both from lists the context already loads. <span class="tagq">o-svc, o-node</span></li>
+      <li><b>A map of the namespace.</b> Not in DOC-21: a <code>k8s.map { namespace }</code> tab drawing Ingresses → Services → pods in their workloads → nodes with GraphView, built in the browser from the watched lists (no new RPC), live, at most 300 objects. <b>Decided by Uy Son on 2026-12-05: built in TSK-82.</b> <span class="tagq">m-map</span></li>
+      <li><b>Links §8.3 does not list.</b> A Service's <i>Routed from</i> (the Ingresses naming it) and a node's pod count (a list by <code>spec.nodeName</code>), both from lists the context already loads. <b>Decided by Uy Son on 2026-12-05: drawn as is.</b> <span class="tagq">o-svc, o-node</span></li>
     </ol>
   </section>
 </div>
