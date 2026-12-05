@@ -205,7 +205,7 @@
       ["node-exporter", "DaemonSet", "3/3", 540, "ok", [[null, t("{n} pods · one per node", { n: 3 }), "ok", BAD]], "", 1],
     ];
     const LIT = new Set(out ? ["api", "postgres"] : ["api", "orders-worker", "postgres"]); // what the selected policy names
-    const BLOCK = new Set(out ? ["storefront", "node-exporter"] : []); // Services in shop the selected pods may not reach
+    const BLOCK = new Set(pol ? ["storefront", "node-exporter"] : []); // out: Services in shop the selected pods may not reach; in: workloads of shop the selected pods do not let in
     const prow = (g, [name, st, tone, node], i) => { const hot = !pol && node === BAD, y = row(g, i) - g[3];
       return name === null ? `<div class="kpod more${hot ? " onsel" : ""}" style="${at2(8, y, GW - 16, PH)}">${ic("stack", "sm")}<span class="ps">${st}</span></div>`
         : `<div class="kpod ${tone}${hot ? " onsel" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${name}, ${st}`)}" style="${at2(8, y, GW - 16, PH)}">${dot(tone)}<span class="kt"><span class="pn mono">${name}</span><span class="ps${tone === "warn" ? " warn" : ""}">${st}${node ? ` · <span class="mono">${node}</span>` : ""}</span></span></div>`; };
@@ -243,6 +243,7 @@
       ${block(G.api[3] + 20, G.storefront[3] + 100, 22)}${block(G.api[3] + 132, G["node-exporter"][3] + 14, 34)}`
       : pol ? `${beam(G.postgres[3] + 14)}
       <path class="kedge allow" d="${arc(G.api[3] + 70, G.postgres[3] + 40, 34)}" marker-end="url(#kallow)"/><path class="kedge allow" d="${arc(G["orders-worker"][3] + 34, G.postgres[3] + 52, 20)}" marker-end="url(#kallow)"/>
+      ${block(G.storefront[3] + 100, G.postgres[3] + 28, 46)}${block(G["node-exporter"][3] + 14, G.postgres[3] + 80, 18)}
       <text x="${GX + GW + 30}" y="${G["orders-worker"][3] - 8}" class="dk allow start">TCP 5432</text>` : "";
     const svg = `<svg class="kedges" role="presentation"><defs><marker id="kallow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="kallowf"/></marker><marker id="kblock" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="kblockf"/></marker></defs>
       <g class="${pol ? "kdim" : ""}"><path class="kedge" d="${curve(180, 136, SX, 83)}"/><path class="kedge" d="${curve(180, 160, SX, 143)}"/>
@@ -270,6 +271,7 @@
       ? `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${tile("shield")}<span class="kt"><b class="mono">allow-api-to-postgres</b><span class="s">NetworkPolicy · Ingress</span></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>
       <div class="stack"><b>${t("Applies to")}</b>${li([["box-multiple", "postgres", `<span class="mono">app=postgres</span> · ${t("{n} pods", { n: 2 })}`]])}</div>
       <div class="stack"><b>${t("Lets in, on TCP 5432")}</b>${li([["box-multiple", "api", `<span class="mono">app=api</span> · ${t("{n} pods", { n: 8 })}`], ["box-multiple", "orders-worker", `<span class="mono">app=orders-worker</span> · ${t("{n} pods", { n: 4 })}`]])}</div>
+      <div class="stack"><b class="bad">${t("Blocked")}</b>${li([["box-multiple", "storefront", t("not in the Ingress rules")], ["box-multiple", "node-exporter", t("not in the Ingress rules")]])}</div>
       <p class="note">${ic("shield")}<span>${t("Everything else is refused: {p} isolates every pod of {n}. Egress is not restricted.", { p: '<span class="mono">default-deny-ingress</span>', n: "shop" })}</span></p>
       <div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("open")}${t("Open")}</button><button class="b">${ic("code")}${t("Open YAML")}</button></div></aside>`
       : `<aside class="mside" aria-label="${t("Selected on the map")}"><div class="mside-h">${tile("server")}<span class="kt"><b class="mono">${BAD}</b><span class="s">Node · NotReady</span></span><button class="b ib" aria-label="${t("Close")}">${ic("dismiss")}</button></div>

@@ -12,7 +12,7 @@
   "frameLinks": "?solo=<screen id>&theme=light|dark&density=comfortable|compact&lang=en|vi",
   "fonts": "none",
   "source": "parts written in git; the shell, page.css, monitor.css, icons, dark tokens, helpers and tail are the NATS monitor mockup's parts, used in place",
-  "sha256": "793be8fd89462c8eb6a8b47d15028e98735c4dc53dcc6fabb670094bea0be7a4",
+  "sha256": "85161daf97c897c3cb3d3fb7662f4760bc71744088c52b972a3c3386cc20b090",
   "parts": [
     "head.html",
     "../../../../packages/design-tokens/generated/default/tokens.css",
