@@ -117,4 +117,7 @@
     "Completed pods have no usage and are left out": "Pod đã xong không có mức dùng nên không hiện", "No sample: the container is restarting ({s})": "Chưa có số đo: container đang khởi động lại ({s})",
     "Sampled at {a} · next in {n} s": "Đo lúc {a} · lần sau sau {n} giây", "The Metrics API did not answer": "Metrics API không trả lời", "Open metrics-server": "Mở metrics-server",
     "metrics.k8s.io/v1beta1 is registered, but its service kube-system/metrics-server has no ready endpoints (503 Service Unavailable). Top reads CPU and memory from metrics-server; k3s ships it.": "metrics.k8s.io/v1beta1 đã đăng ký nhưng service kube-system/metrics-server không có endpoint sẵn sàng (503 Service Unavailable). Top đọc CPU và bộ nhớ từ metrics-server; k3s có sẵn nó.",
+    // The map, redrawn
+    "{n} endpoints": "{n} endpoint", "headless · :5432": "headless · :5432", "{r} of {w} ready": "{r}/{w} sẵn sàng", "control-plane": "control-plane", "{n} pods of this namespace run here": "{n} pod của namespace này chạy ở đây",
+    "traffic": "traffic", "How traffic reaches it": "Traffic đến đây thế nào", "selector {s}": "selector {s}", "{n} of {m} pods ready": "{n}/{m} pod sẵn sàng",
   };
