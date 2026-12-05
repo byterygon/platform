@@ -48,7 +48,7 @@ describe("acceptance checklists", () => {
       // TSK-108 added frame-limit, TSK-96 runs-history-edit and assistant-graph-versions.
       ["langgraph", "TSK-84", 10],
       // DOC-23 section 12 (TSK-117).
-      ["routes", "TSK-117", 8],
+      ["routes", "TSK-117", 7],
       // DOC-23 section 10 (TSK-145).
       ["network-map", "TSK-145", 7],
       ["packaging", "TSK-87", 2],

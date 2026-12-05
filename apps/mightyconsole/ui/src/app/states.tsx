@@ -1,6 +1,6 @@
 // The states every screen implements (Mightyconsole spec §3.5): Disconnected, Loading, Empty,
 // Error and Live, as shared components the shell and the tools use.
-import { PathFigure, type PathNode, resultsOfError } from "./routes/PathFigure";
+import { LinePath, type PathStep } from "./network/LinePath";
 import { hopTitle } from "@/profiles/routes";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -18,6 +18,23 @@ import { remedyOf } from "./messages";
 import { errorHeadline } from "@/i18n/errors";
 import { type Format, useFormat } from "@/i18n/format";
 import type { TFunction } from "i18next";
+
+/** "Through host-c: …" over the path, the failing step marked and the ones after it faded. */
+function FailedPath({ path, index, hop }: { path: readonly PathStep[]; index: number; hop: string }) {
+  const { t: te } = useTranslation("errors");
+  // The hops net-route counts are the steps that are not plain TCP; past the last one, the connection itself.
+  const counted = path.flatMap((s, i) => (s.method === "tcp" ? [] : [i]));
+  const failed = counted[index] ?? path.length - 1;
+  const name = path[Math.max(0, failed - 1)]?.name ?? "";
+  return (
+    <span className="my-stack-xs block overflow-x-auto" data-testid="error-path">
+      <span className="block text-caption-1">
+        <Trans t={te} i18nKey={($) => $.through} values={{ name, hop }} components={{ b: <b /> }} />
+      </span>
+      <LinePath steps={path.map((s, i) => (i === failed ? { ...s, state: "failed" } : i > failed ? { ...s, state: "waiting" } : s))} />
+    </span>
+  );
+}
 
 /** "Connect to orders-dev": the tab's content is dimmed and nothing is fetched. */
 export function DisconnectedState({ name, onConnect, busy = false }: { name: string; onConnect: () => void; busy?: boolean }) {
@@ -66,15 +83,15 @@ export function ErrorState({
   onEditProfile,
   onRefresh,
   onTrust,
-  route,
+  path,
 }: {
   error: DescribedError;
   onRetry?: () => void;
   onEditProfile?: () => void;
   onRefresh?: () => void;
   onTrust?: () => void;
-  /** The profile's route (DOC-23 §10, routes-error-hop): its path, with the failing hop red. */
-  route?: { name: string; hops: readonly PathNode[]; target: string | null } | undefined;
+  /** The profile's path (DOC-29, mockup state-failed): `error.hop` counts the steps that are not plain TCP. */
+  path?: readonly PathStep[] | undefined;
 }) {
   const { t, i18n } = useTranslation("common");
   const { t: te } = useTranslation("errors");
@@ -97,14 +114,7 @@ export function ErrorState({
           </span>
         ) : null}
         {description ? <span>{description} </span> : null}
-        {route && error.hop ? (
-          <span className="my-stack-xs block overflow-x-auto" data-testid="error-path">
-            <span className="block text-caption-1">
-              <Trans t={te} i18nKey={($) => $.throughRoute} values={{ route: route.name, hop: hopTitle(error.hop) }} components={{ b: <b /> }} />
-            </span>
-            <PathFigure size="small" hops={route.hops} target={route.target} results={resultsOfError(error.hop.index, route.hops.length)} />
-          </span>
-        ) : null}
+        {path && error.hop ? <FailedPath path={path} index={error.hop.index} hop={hopTitle(error.hop)} /> : null}
         {error.remoteCode ? (
           <span>
             <Trans t={te} i18nKey={($) => $.remoteCode} values={{ code: error.remoteCode }} components={{ code: <Code /> }} />{" "}

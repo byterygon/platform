@@ -1,0 +1,137 @@
+{
+  "confirm": {
+    "button": "Xác nhận",
+    "by": "{{who}} xác nhận ngày {{when}}.",
+    "cwd": "Thư mục làm việc: {{path}}",
+    "env": "Biến: {{names}}",
+    "open": "Đọc và xác nhận…",
+    "runsOn": "Lệnh chạy trên {{host}}, mỗi lần có thứ phía sau kết nối.",
+    "title": "Xác nhận lệnh vào {{name}}",
+    "usedBy": "Được dùng bởi {{names}}.",
+    "written": "Đã viết:"
+  },
+  "delete": {
+    "close": "Đóng",
+    "line": "Không có gì được truy cập từ nó.",
+    "open": "Mở",
+    "refused": "Không thể xoá {{name}}",
+    "refusedLine_one": "{{count}} đối tượng được truy cập từ nó. Hãy đổi Truy cập từ của nó, hoặc xoá nó trước.",
+    "refusedLine_other": "{{count}} đối tượng được truy cập từ nó. Hãy đổi Truy cập từ của chúng, hoặc xoá chúng trước.",
+    "title": "Xoá {{name}}?"
+  },
+  "drop": {
+    "lead": "Bí mật đã lưu của nó bị xoá. Đặt lại ở đây, hoặc sau trong biểu mẫu kết nối.",
+    "move": "Chuyển",
+    "password": "Mật khẩu",
+    "title": "Đổi cách truy cập {{name}}?"
+  },
+  "field": {
+    "args": "Tham số, mỗi dòng một tham số",
+    "argsHint": "Không qua shell. {host} và {port} là địa chỉ kế tiếp.",
+    "command": "Lệnh chạy trên {{host}}",
+    "commandHint": "{host} và {port} là địa chỉ kế tiếp.",
+    "cwd": "Thư mục làm việc",
+    "cwdPlaceholder": "Thư mục của máy chủ",
+    "env": "Biến môi trường",
+    "envAdd": "Thêm biến",
+    "envHint": "Chương trình chạy với môi trường sạch cộng thêm các biến này. Giá trị bí mật chỉ ghi được.",
+    "envName": "Tên biến {{n}}",
+    "envRemove": "Gỡ biến {{n}}",
+    "envSecret": "Bí mật",
+    "envSet": "Đã đặt (gõ để thay)",
+    "envUnset": "Chưa đặt",
+    "envValue": "Giá trị biến {{n}}",
+    "program": "Chương trình",
+    "programHint": "Đường dẫn tuyệt đối, hoặc một tên trong PATH của máy chủ."
+  },
+  "from": {
+    "choose": "Chưa truy cập từ đâu: hãy chọn",
+    "hint": "Máy hoặc proxy mở kết nối tới đối tượng này. Máy chủ này nghĩa là Mightyconsole tự mở: qua TCP, bằng một lệnh cục bộ hoặc qua proxy hệ thống. Chỉ liệt kê những thứ cùng chủ sở hữu.",
+    "hosts": "SSH host",
+    "how": "Cách mở",
+    "label": "Truy cập từ",
+    "loop": "được truy cập qua {{name}}: tạo vòng lặp",
+    "ownersOnly": "Chỉ liệt kê SSH host và proxy cùng chủ sở hữu.",
+    "parentFrom": "từ {{name}}",
+    "parentUnreached": "chưa truy cập từ đâu",
+    "proxies": "Các proxy",
+    "server": "Máy chủ này",
+    "serverWays": "TCP, lệnh, proxy hệ thống"
+  },
+  "impact": {
+    "after": "Sau khi đổi",
+    "cancel": "Huỷ",
+    "confirm": "Đổi cho tất cả",
+    "count_one": "{{count}} đối tượng được truy cập qua nó.",
+    "count_other": "{{count}} đối tượng được truy cập qua nó.",
+    "hidden_one": "và {{count}} đối tượng khác bạn không thấy",
+    "hidden_other": "và {{count}} đối tượng khác bạn không thấy",
+    "kept": "Chúng sẽ được gửi theo đường mới.",
+    "keptTitle": "Mật khẩu của chúng được giữ",
+    "now": "Hiện tại",
+    "title": "Đổi cách truy cập {{name}}?"
+  },
+  "map": {
+    "addConnection": "Thêm kết nối",
+    "addHost": "Thêm SSH host",
+    "addHttpProxy": "Thêm HTTP proxy",
+    "addSocksProxy": "Thêm SOCKS5 proxy",
+    "allOwners": "Mọi chủ sở hữu",
+    "back": "SSH host và proxy",
+    "below": "Bên dưới: {{names}}",
+    "belowCount_one": "{{count}} bên dưới",
+    "belowCount_other": "{{count}} bên dưới",
+    "chip_one": "{{name}} · {{count}} kết nối",
+    "chip_other": "{{name}} · {{count}} kết nối",
+    "connections": "Kết nối cũng có Truy cập từ trong biểu mẫu của chúng; kéo đường tới kết nối ở đây sửa cùng một thứ.",
+    "delete": "Xoá",
+    "details": "Chi tiết",
+    "edit": "Sửa",
+    "fold": "Gộp các kết nối của nó",
+    "help": "Kéo từ chấm trên một nút tới đối tượng nó cần truy cập. Bấm một đối tượng để xem nó được truy cập thế nào.",
+    "label": "Sơ đồ mạng: mỗi đối tượng được truy cập từ máy chủ này thế nào",
+    "loop": "Làm vậy sẽ tạo vòng lặp.",
+    "newProxy": "Proxy mới",
+    "notConfirmed": "Chưa xác nhận",
+    "otherOwner": "Thứ đó thuộc chủ sở hữu khác.",
+    "owner": "Chủ sở hữu",
+    "save": "Lưu",
+    "saved": "Đã lưu.",
+    "test": "Thử",
+    "tested": "Thử thành công: {{name}}",
+    "unfold": "Hiện các kết nối của nó",
+    "unreached": "Chưa nối",
+    "waiting": "Đang chờ",
+    "waitingLine": "Không thể thử hay kết nối thứ gì sau {{name}} cho đến khi có người đọc lệnh này."
+  },
+  "method": {
+    "command": "Lệnh cục bộ",
+    "connect": "CONNECT qua proxy",
+    "sshChannel": "Kênh SSH",
+    "sshCommand": "Lệnh SSH",
+    "systemProxy": "Proxy hệ thống",
+    "tcp": "Kết nối TCP"
+  },
+  "notice": {
+    "dismiss": "Đóng",
+    "line": "Mọi kết nối đi qua các chặng như trước. Máy từng được truy cập theo hai cách giờ xuất hiện hai lần, kèm khoá và host key đã tin cậy: {{names}}. Để gộp, hãy truy cập mọi thứ từ một bản rồi xoá bản kia.",
+    "title": "Route giờ là các đường trên sơ đồ này"
+  },
+  "path": {
+    "label": "Đường đi: {{steps}}",
+    "separator": "; ",
+    "step": "{{method}} tới {{name}}"
+  },
+  "refusal": {
+    "directOnly": "Công cụ này chưa đi theo đường được: nó được truy cập từ máy chủ này qua TCP.",
+    "hostAccess": "Lệnh cục bộ và proxy hệ thống chạy hoặc đọc thứ gì đó trên máy của máy chủ: cần quyền profiles.hostAccess.",
+    "socketMethod": "Unix socket nằm trên chính máy chủ này, hoặc được một SSH host mở qua kênh SSH.",
+    "socketProxy": "Chọn một SSH host, hoặc Máy chủ này cho socket trên chính máy chủ. Với Engine nằm sau proxy, hãy dùng TCP.",
+    "socketProxyTitle": "Proxy không mở được unix socket"
+  },
+  "unreached": {
+    "choose": "Chọn Truy cập từ…",
+    "line": "Nó chưa được kết nối trực tiếp. Hãy chọn nó được truy cập từ đâu.",
+    "title": "{{name}} chưa được truy cập từ đâu"
+  }
+}

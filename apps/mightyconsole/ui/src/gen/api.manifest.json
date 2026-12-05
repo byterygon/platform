@@ -21579,6 +21579,27 @@
         "$ref": "#/$defs/ToolError"
       },
       "input": {
+        "$ref": "#/$defs/Empty"
+      },
+      "kind": "mutation",
+      "log_input": false,
+      "name": "lines.adopt",
+      "output": {
+        "$ref": "#/$defs/Empty"
+      },
+      "perm": "profiles.personal",
+      "redact": [],
+      "risk": "Write",
+      "timeout_default_ms": 30000,
+      "timeout_max_ms": 300000
+    },
+    {
+      "agent": "hidden",
+      "deprecated": false,
+      "error": {
+        "$ref": "#/$defs/ToolError"
+      },
+      "input": {
         "$ref": "#/$defs/LineConfirmInput"
       },
       "kind": "mutation",
@@ -25023,5 +25044,5 @@
     }
   ],
   "protocol": 1,
-  "schema_hash": "sha256:1cc7781b5d34a5d8284b4001e787d867f5b75703988b8f41904ec339aefe5fc1"
+  "schema_hash": "sha256:b2933ec2f61b10a97a788c053feb664da3dde11a7103b079830b5e042964f666"
 }

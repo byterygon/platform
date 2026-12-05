@@ -1,6 +1,5 @@
-//! The migration from routes to the connection tree (DOC-29 "Migration", TSK-211). Written and
-//! tested here; the start runs it from TSK-213 on, so main keeps working with routes until the
-//! screens follow.
+//! The migration from routes to the connection tree (DOC-29 "Migration", TSK-211). The start
+//! runs it (TSK-213), and `lines.adopt` runs it for one person after an old file's import.
 //!
 //! Rule: after it every connection takes **exactly the hops it took before**, with its secrets.
 //!

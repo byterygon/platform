@@ -22,7 +22,7 @@ import { HostTab } from "./HostTab";
 import { ImagesTab } from "./ImagesTab";
 import { NetworksTab } from "./NetworksTab";
 import { trustHostKey as trustOnHost } from "@/profiles/ssh-hosts";
-import { hostIdOf, isPlainTcp, profile, targetOf } from "./profile";
+import { hostOf, isPlainTcp, profile, targetOf } from "./profile";
 import { PROJECT_VIEWS, ProjectTab } from "./ProjectTab";
 import { dockerTreeData, treeContainersOf, treeCountsOf } from "./tree-data";
 import { VolumesTab } from "./VolumesTab";
@@ -239,7 +239,7 @@ export const dockerTool: ToolModule = {
   },
   // The key belongs to the profile's SSH host (DOC-23 §4.3): every user of the host follows.
   async trustHostKey(client, record, key) {
-    await trustOnHost(client, hostIdOf(record.fields), key);
+    await trustOnHost(client, hostOf(record), key);
   },
   targetOf,
   profileBadges(record) {

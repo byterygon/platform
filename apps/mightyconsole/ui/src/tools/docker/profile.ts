@@ -1,16 +1,16 @@
-// The Docker profile (Mightyconsole spec §10.1, DOC-23 §6): `transport` says how the server
-// reaches the Engine, `ssh` when absent (every profile saved before TSK-116).
+// The Docker profile (Mightyconsole spec §10.1, DOC-23 §6, DOC-29 "Docker"): `transport` says what
+// the server opens, and the profile's Reached from says where from.
 //
-// - `ssh`: a saved SSH host (`sshHostId`, Settings → SSH hosts) and the Docker socket on it; the
-//   address, user, key and trusted host key are the host's (TSK-144). Version 1 held the login
-//   itself: the server turns such a record into an SSH host and a version 2 profile when it is
-//   imported (DOC-23 (z)), so the browser never migrates it (`serverMigratesFrom`).
-// - `socket`: `socketPath` on the server's own machine (a Unix socket, or a Windows named pipe);
-//   `~` is the home of the user running the server. Saving it needs `profiles.hostAccess`.
+// - `socket`: `socketPath` on this server's own machine (a Unix socket, or a Windows named pipe;
+//   `~` is the home of the user running the server; saving it needs `profiles.hostAccess`), or on
+//   the SSH host it is reached from.
 // - `tcp`: `host`, `port` (2376 with TLS, 2375 without) and `tls` (`enabled`, the pinned CA, the
 //   client certificate and the server name; the client key is the secret `clientKeyPem`). Without
 //   TLS the person accepts the risk: the page sends `unencrypted: { accepted: true }` and the
 //   server keeps who and when (`{ acceptedBy, acceptedAt }`, DOC-23 (bd)).
+//
+// A record may still say SSH (`sshHostId`, no `transport`) when the migration left it unreached;
+// the form saves it as a socket.
 import type { HostKeyFingerprint } from "@/gen/api";
 import { type ProfileRecord, hasSecret } from "@/profiles/record";
 import { addressOf, sshHostById } from "@/profiles/ssh-hosts";
@@ -22,10 +22,10 @@ export const DEFAULT_SOCKET = "/var/run/docker.sock";
 export const DEFAULT_TLS_PORT = 2376;
 export const DEFAULT_TCP_PORT = 2375;
 
-export type DockerTransport = "ssh" | "socket" | "tcp";
+export type DockerTransport = "socket" | "tcp";
 
-export const TRANSPORTS: readonly DockerTransport[] = ["ssh", "socket", "tcp"];
-export const TRANSPORT_LABELS: Readonly<Record<DockerTransport, string>> = { ssh: "SSH", socket: "Local socket", tcp: "TCP" };
+export const TRANSPORTS: readonly DockerTransport[] = ["socket", "tcp"];
+export const TRANSPORT_LABELS: Readonly<Record<DockerTransport, string>> = { socket: "Unix socket", tcp: "TCP" };
 
 /** The usual places of Docker's socket (DOC-23 §6.2), for the socket field's menu. */
 export const USUAL_SOCKETS: readonly { path: string; label: string }[] = [
@@ -40,7 +40,6 @@ export const USUAL_SOCKETS: readonly { path: string; label: string }[] = [
 
 /** The fields that belong to one transport; the others are the profile's whatever its transport. */
 const TRANSPORT_FIELDS: Readonly<Record<DockerTransport, readonly string[]>> = {
-  ssh: ["sshHostId", "socketPath"],
   socket: ["socketPath"],
   tcp: ["host", "port", "tls", "unencrypted"],
 };
@@ -49,10 +48,9 @@ const ALL_TRANSPORT_FIELDS = ["transport", "sshHostId", "socketPath", "host", "p
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-/** The profile's transport, `ssh` when absent. */
+/** The profile's transport: a record without one (SSH, before the tree) is a socket. */
 export function transportOf(fields: Record<string, unknown>): DockerTransport {
-  const t = fields["transport"];
-  return t === "socket" || t === "tcp" ? t : "ssh";
+  return fields["transport"] === "tcp" ? "tcp" : "socket";
 }
 
 /** The TCP profile's TLS settings. */
@@ -91,9 +89,15 @@ export function hostIdOf(fields: Record<string, unknown>): string {
   return text(fields["sshHostId"]);
 }
 
-/** The host key the profile's SSH host trusts, `null` before the first connection. */
+/** The SSH host the profile logs into: the one it is reached from (or, before the tree, names). */
+export function hostOf(record: ProfileRecord): string {
+  const from = record.line?.from;
+  return from?.kind === "sshHost" ? from.id : hostIdOf(record.fields);
+}
+
+/** The host key that SSH host trusts, `null` before the first connection. */
 export function hostKeyOf(record: ProfileRecord): HostKeyFingerprint | null {
-  return sshHostById(hostIdOf(record.fields))?.fields.hostKey ?? null;
+  return sshHostById(hostOf(record))?.fields.hostKey ?? null;
 }
 
 /** The TCP port the profile connects to: its own, or the default for TLS on or off. */
@@ -104,16 +108,14 @@ export function tcpPortOf(fields: Record<string, unknown>): number {
 
 /** Where the profile connects, for the trust dialog and messages: the SSH host, the socket, `host:port`. */
 export function targetOf(record: ProfileRecord): string {
-  const transport = transportOf(record.fields);
-  if (transport === "socket") return text(record.fields["socketPath"]) || record.name;
-  if (transport === "tcp") {
-    const host = text(record.fields["host"]).trim();
-    if (host === "") return record.name;
-    const port = tcpPortOf(record.fields);
-    return host.includes(":") ? `[${host}]:${port}` : `${host}:${port}`;
+  if (transportOf(record.fields) === "socket") {
+    const host = sshHostById(hostOf(record));
+    return host ? addressOf(host.fields) : text(record.fields["socketPath"]) || record.name;
   }
-  const host = sshHostById(hostIdOf(record.fields));
-  return host ? addressOf(host.fields) : record.name;
+  const host = text(record.fields["host"]).trim();
+  if (host === "") return record.name;
+  const port = tcpPortOf(record.fields);
+  return host.includes(":") ? `[${host}]:${port}` : `${host}:${port}`;
 }
 
 /** What the form keeps of a transport the person leaves, to give back if they return. */
@@ -132,11 +134,10 @@ export function withTransport(fields: Record<string, unknown>, next: DockerTrans
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) if (!ALL_TRANSPORT_FIELDS.includes(k)) out[k] = v;
   const defaults: Record<DockerTransport, Record<string, unknown>> = {
-    ssh: { sshHostId: "", socketPath: DEFAULT_SOCKET },
-    socket: { socketPath: "" },
+    socket: { socketPath: DEFAULT_SOCKET },
     tcp: { host: "", tls: { enabled: true } },
   };
-  return { ...out, ...(next === "ssh" ? {} : { transport: next }), ...(kept ?? defaults[next]) };
+  return { ...out, transport: next, ...(kept ?? defaults[next]) };
 }
 
 /** A host name or address: no scheme, port, path or space. */
@@ -150,17 +151,11 @@ function isSocketPath(path: string): boolean {
 export const profile: ProfileSchema = {
   version: 2,
   serverMigratesFrom: 1,
-  defaults: () => ({ fields: { sshHostId: "", socketPath: DEFAULT_SOCKET }, secrets: {}, extras: {} }),
+  defaults: () => ({ fields: { transport: "socket", socketPath: DEFAULT_SOCKET }, secrets: {}, extras: {} }),
   validate(record): FieldErrors {
     const errors: FieldErrors = {};
     const fields = record.fields;
     const transport = transportOf(fields);
-    if (transport === "ssh") {
-      if (hostIdOf(fields) === "") errors["sshHostId"] = "Choose the SSH host, or add one.";
-      const socket = text(fields["socketPath"]).trim();
-      if (socket !== "" && !socket.startsWith("/")) errors["socketPath"] = "An absolute path, like /var/run/docker.sock.";
-      return errors;
-    }
     if (transport === "socket") {
       const socket = text(fields["socketPath"]).trim();
       if (socket === "") errors["socketPath"] = "Enter the socket's path, or choose one of the usual places.";

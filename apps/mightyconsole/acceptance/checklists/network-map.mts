@@ -1,61 +1,58 @@
-// TSK-145, the network map (DOC-23 section 10 "The network map", (aa) to (ad), (bl)), and since
-// TSK-165 the one Network section ((cq) to (cs)): Settings → Network draws this server, SSH hosts, proxies and the profiles' targets as nodes and the saved
-// links between them; a link is dragged from a node's dot, a command link is read and confirmed, a
-// path is tested link by link and saved as a route. The server's checks: tests/routes.rs (links.*
-// over the wire). The UI's: test/network-map-model.test.ts (path, loops, way in, hops) and
-// test/network-map.test.tsx (jsdom); scripts/browser-check.ts walks it in Chrome against the real
-// server (links dragged, Test route, Save as route, a reload). Run `pnpm --filter @byterygon/mightyconsole acceptance
-// network-map --strict`.
+// TSK-145's map, since TSK-213 the editor of the connection tree (DOC-29): Settings → Network draws
+// this server, SSH hosts, proxies and the connections, one line into each; Reached from is edited
+// there or in each form. The server's checks: tests/tree.rs and tests/tree_migration.rs. The UI's:
+// test/connection-tree.test.ts (the model, export) and test/network.test.tsx (jsdom). Run
+// `pnpm --filter @byterygon/mightyconsole acceptance network-map --strict`.
 import { type Checklist, cargo, vitest } from "../checklist.mts";
 
 export default {
   id: "network-map",
   task: "TSK-145",
   title: "The network map",
-  builtWhen: "apps/mightyconsole/ui/src/app/map/NetworkMap.tsx",
+  builtWhen: "apps/mightyconsole/ui/src/app/network/NetworkSection.tsx",
   lab: [],
   items: [
     {
-      id: "links",
-      text: "(DOC-23 (aa), (bl)) A link between this server, an SSH host and a proxy is saved by itself and stays until a person deletes it: one per pair of nodes, no loop, nothing into this server, the method its source allows, nodes of one owner; a link a route names is not deleted (the refusal lists the routes) and a deleted node takes its links.",
+      id: "model",
+      text: "(DOC-29 The tree) A path is the walk up to this server; unreached, deleted and looping ways are said, never read as Direct; only the same owner's hosts and proxies are offered, a loop is off.",
       lab: false,
-      checks: [cargo("the_map_s_links_are_saved_by_themselves_and_keep_to_the_rules_of_the_map")],
+      checks: [vitest("test/connection-tree.test.ts", "the connection tree")],
     },
     {
-      id: "draw",
-      text: "(DOC-23 §10) Settings → Network draws every node and link from the server's rows (inline SVG, no graph library), a profile's target from its route, and a node with two ways in has the one chosen, which lights the route to it.",
+      id: "impact",
+      text: "(DOC-29 Impact check) A change of the way to a thing with others below it lists them and the count of the unseen before it saves with impactSeen.",
       lab: false,
-      checks: [vitest("test/network-map.test.tsx", "the map"), vitest("test/network-map.test.tsx", "Settings → Network map"), vitest("test/network-map-model.test.ts", "the graph"), vitest("test/network-map-model.test.ts", "ways in and paths")],
+      checks: [vitest("test/network.test.tsx", "a change above others lists what it reaches")],
     },
     {
-      id: "link-two-nodes",
-      text: "(DOC-23 (ad)) Dragging from the dot on a node to another links them with the first method the source allows; a refusal says why (a target cannot connect onward, nothing connects into the server, no duplicate, no loop); Connect to… does the same by keyboard and Delete removes a link.",
+      id: "secrets",
+      text: "(DOC-29 Secrets) Changing a connection's own Reached from takes its secrets unless the same step sets them.",
       lab: false,
-      checks: [vitest("test/network-map.test.tsx", "linking"), vitest("test/network-map-model.test.ts", "the rules of a new link")],
+      checks: [vitest("test/network.test.tsx", "a connection's own way takes its password")],
     },
     {
-      id: "proxy-command",
-      text: "(DOC-23 11.3, (s)) A local command (ProxyCommand) or an SSH command link shows the line that will run, is not confirmed until read, and saving a change to what it runs clears the confirmation.",
+      id: "confirmation",
+      text: "(DOC-23 (bm)) A command is read before it is confirmed, by the etag shown; nothing behind it is tested until then.",
       lab: false,
-      checks: [cargo("a_command_link_needs_host_access_and_a_confirmation_and_a_change_asks_again"), vitest("test/network-map.test.tsx", "a command link")],
+      checks: [vitest("test/network.test.tsx", "a command is read before it is confirmed")],
     },
     {
-      id: "test-and-save",
-      text: "(DOC-23 §9, §10) Test route runs the hops of the path to the selected node and colours each link; a host that forbids forwarding offers \"Use SSH command instead\"; a path with an unconfirmed command is not tested; Save as route saves the path as a route.",
+      id: "delete",
+      text: "(DOC-29 Delete) A thing with something reached from it is not deleted; the hosts the migration copied are named once.",
       lab: false,
-      checks: [vitest("test/network-map.test.tsx", "Test and Save as route"), vitest("test/network-map-model.test.ts", "from a path to hops"), vitest("test/network-map-model.test.ts", "a test colours the links")],
+      checks: [vitest("test/network.test.tsx", "a thing with something below it is not deleted")],
     },
     {
-      id: "nodes",
-      text: "(DOC-23 §10) Nodes are added (an SSH host or a proxy through its own editor, a target kept in this browser) and removed (refused while a route uses it, listing the routes); positions and chosen ways in are kept in this browser.",
+      id: "export",
+      text: "(DOC-29 Migration) Export carries each connection's chain and never a secret variable's value.",
       lab: false,
-      checks: [vitest("test/network-map.test.tsx", "adding nodes"), vitest("test/network-map-model.test.ts", "where nodes are drawn")],
+      checks: [vitest("test/connection-tree.test.ts", "export and import")],
     },
     {
-      id: "one-section",
-      text: "(DOC-23 (cq) to (cs), TSK-165) Routes, SSH hosts and the map are one Settings section, Network: with nothing selected the panel beside the map lists the routes and the SSH hosts; a route chosen lights its links (the one from this server first) and offers Edit, Duplicate and Delete (listing the profiles that then show Route missing); a host chosen selects its node; Back returns to the lists.",
+      id: "languages",
+      text: "(DOC-26) The screens speak English and Vietnamese.",
       lab: false,
-      checks: [vitest("test/network-map.test.tsx", "Routes and SSH hosts beside the map (TSK-165)"), vitest("test/network-map-model.test.ts", "a saved route on the map (TSK-165)")],
+      checks: [vitest("test/network.test.tsx", "in Vietnamese and in the pseudo-language")],
     },
   ],
 } satisfies Checklist;

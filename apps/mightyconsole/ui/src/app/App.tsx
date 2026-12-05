@@ -27,7 +27,7 @@ import { Add, ArrowImport, Info, Options, Person, QuestionCircle, Search, Server
 import { loadProfiles, recordStatesOf } from "@/profiles/migrate";
 import { deleteProfile as deleteServerProfile, importRecord, listProfiles as listServerProfiles, saveProfile as saveServerProfile, updateRecord as updateServerRecord } from "@/profiles/server";
 import type { ProfileRecord } from "@/profiles/record";
-import { applyImport, exportFile, exportFileName, type ImportPlan, planImport, remapHop } from "@/profiles/transfer";
+import { applyImport, exportFile, exportFileName, type ImportPlan, planImport, remapHop, importedLine, parentsFirst } from "@/profiles/transfer";
 import { TOOLS, toolById, toolCategory, toolIcon } from "@/tools/registry";
 import type { DescribedError, LiveState, ResourceNode, TabActionHandlers, TabEntry, TabPlace, TabProps, TabRecord, ToolModule } from "@/tools/types";
 import { AccessPage, AccessProvider, type AccessValue, DeniedTab, Gated, deniedItem, refusalToast } from "./access-ui";
@@ -44,9 +44,9 @@ import { HostKeyDialog } from "./dialogs/HostKeyDialog";
 import { MoveDialog, type MovePlan, type MoveRun } from "./dialogs/MoveDialog";
 import { CloseTabDialog, DeleteProfileDialog, DiscardChangesDialog, ExportDialog, ImportDialog, ProfileSheet } from "./dialogs/ProfileDialogs";
 import { moveToServer } from "@/profiles/move";
-import { reloadLinks } from "@/profiles/links";
-import { proxies as savedProxies, reloadRoutes, routeById, routes as savedRoutes } from "@/profiles/routes";
-import { targetOf as routeTargetOf } from "./routes/ConnectThrough";
+import { storedSteps, useHopTree } from "./network/useHopTree";
+import { draftOfLine, thingKey, treeOf } from "@/profiles/tree";
+import { proxies as savedProxies, reloadRoutes, routes as savedRoutes } from "@/profiles/routes";
 import { reloadSshHosts, sshHosts } from "@/profiles/ssh-hosts";
 import { SettingsDialog } from "./dialogs/SettingsDialog";
 import { OwnerMoveDialog } from "./dialogs/OwnerMoveDialog";
@@ -377,8 +377,6 @@ function Shell({ tools, routerConfig }: { tools: readonly ToolModule[]; routerCo
     reloadSshHosts(client).catch(() => {});
     // Routes list the hosts and proxies they pass, and a host's change shows in a route's hops.
     reloadRoutes(client).catch(() => {});
-    // The network map draws the links between them (TSK-145).
-    reloadLinks(client).catch(() => {});
   }, [client]);
 
   useEffect(() => {
@@ -1386,15 +1384,27 @@ function Shell({ tools, routerConfig }: { tools: readonly ToolModule[]; routerCo
     const hostsNamed = new Set(writes.map((w) => w.fields["sshHostId"]));
     for (const r of fileRoutes) for (const h of r.hops) if (h.kind === "ssh" || h.kind === "sshCommand") hostsNamed.add(h.sshHostId);
     const ids = new Map<string, string>();
-    for (const host of plan.hosts) {
-      if (!hostsNamed.has(host.id)) continue;
-      const out = await client.sshHosts.import({ sourceId: host.id, name: host.name, owner: { kind: "personal" }, fields: host.fields });
-      ids.set(host.id, out.host.id);
-    }
-    for (const proxy of plan.proxies) {
-      if (!fileRoutes.some((r) => r.hops.some((h) => h.kind === "proxy" && h.proxyId === proxy.id))) continue;
-      const out = await client.proxies.import({ sourceId: proxy.id, name: proxy.name, owner: { kind: "personal" }, fields: proxy.fields });
-      ids.set(proxy.id, out.proxy.id);
+    // What the written connections are reached from, all the way up.
+    const reached = new Set<string>();
+    const upward = (line: { from?: { kind: string; id?: string } | null } | undefined) => {
+      const id = line?.from?.id;
+      if (id === undefined || reached.has(id)) return;
+      reached.add(id);
+      upward(plan.hosts.find((h) => h.id === id)?.line ?? plan.proxies.find((p) => p.id === id)?.line);
+    };
+    for (const write of writes) upward(write.line);
+    for (const r of fileRoutes) for (const h of r.hops) if (h.kind === "proxy") reached.add(h.proxyId);
+    for (const id of hostsNamed) if (typeof id === "string") reached.add(id);
+    for (const { kind, item } of parentsFirst(plan)) {
+      if (!reached.has(item.id)) continue;
+      const line = item.line ? { line: importedLine(item.line, ids) } : {};
+      if (kind === "sshHost") {
+        const out = await client.sshHosts.import({ sourceId: item.id, name: item.name, owner: { kind: "personal" }, fields: item.fields, ...line });
+        ids.set(item.id, out.host.id);
+      } else {
+        const out = await client.proxies.import({ sourceId: item.id, name: item.name, owner: { kind: "personal" }, fields: item.fields, ...line });
+        ids.set(item.id, out.proxy.id);
+      }
     }
     for (const r of fileRoutes) {
       const out = await client.routes.import({ sourceId: r.id, name: r.name, owner: { kind: "personal" }, kind: r.kind, hops: r.hops.map((h) => remapHop(h, ids)) });
@@ -1409,9 +1419,14 @@ function Shell({ tools, routerConfig }: { tools: readonly ToolModule[]; routerCo
       if (typeof route === "string" && ids.has(route)) fields["routeId"] = ids.get(route);
       const record = { ...write, fields };
       const existing = stored.find((p) => p.id === record.id);
-      if (existing) await saveServerProfile(client, record, { mode: "edit", base: existing });
-      else await importRecord(client, record);
+      const line = record.line ? importedLine(record.line, ids) : undefined;
+      // Replace over a stored line keeps that line unless the file has one: a route beside it is refused.
+      if (existing?.line) delete record.fields["routeId"];
+      if (existing) await saveServerProfile(client, record, { mode: "edit", base: existing, ...(line ? { line: { ...draftOfLine(record.line), from: line.from ?? null } } : {}) });
+      else await importRecord(client, record, false, line);
     }
+    // A file from before the tree names routes: the server turns them into lines (DOC-29).
+    if (writes.some((w) => !w.line)) await client.lines.adopt({});
     await reloadProfiles();
     closeDialog();
     toast.add({ title: ts(($) => $.toast.imported, { count: writes.length }), type: "success" });
@@ -1915,8 +1930,8 @@ function Shell({ tools, routerConfig }: { tools: readonly ToolModule[]; routerCo
         audience={audience}
         takenNames={takenNames}
         {...(sheetBase && state.recordStates[sheetBase.id] ? { recordState: state.recordStates[sheetBase.id]! } : {})}
-        onSave={async (record, { remove, owner }) => {
-          const saved = await saveServerProfile(client, record, { mode: sheetMode, base: sheetMode === "add" ? undefined : sheetBase, remove, owner });
+        onSave={async (record, { remove, owner, line }) => {
+          const saved = await saveServerProfile(client, record, { mode: sheetMode, base: sheetMode === "add" ? undefined : sheetBase, remove, owner, line });
           await reloadProfiles();
           closeDialog();
           if (saved.removedSecrets.length > 0) {
@@ -1971,7 +1986,10 @@ function Shell({ tools, routerConfig }: { tools: readonly ToolModule[]; routerCo
         importRefusal={importRefusal}
         client={client}
         profiles={profiles}
+        tools={tools}
+        onAddProfile={(tool, owner) => dispatch({ type: "dialog", dialog: { kind: "profile", tool, ...(owner ? { owner } : {}) } })}
         onOpenProfile={(id, tool) => dispatch({ type: "dialog", dialog: { kind: "profile", tool, editId: id } })}
+        onProfilesChanged={() => void reloadProfiles()}
         onLanguageNotSaved={() => toast.add({ title: i18n.t(($) => $.language.notSaved, { ns: "settings" }), description: i18n.t(($) => $.language.notSavedDescription, { ns: "settings" }), type: "warning" })}
         onForgetEverything={async () => {
           for (const [id, conn] of Object.entries(stateRef.current.conns)) if (conn.connId) disconnectProfile(id);
@@ -2069,6 +2087,7 @@ interface TabBodyProps {
 /** What the dot of a live tab in the background says. */
 
 function TabBody({ tab, tools, profile, conn, active, connect, cancelConnect, editProfile, trust, tabProps, nav, guard, holds, links, reload }: TabBodyProps) {
+  const hops = useHopTree();
   const { t: ts } = useTranslation("shell");
   const { t: tw } = useTranslation("workspaces");
   const t = toolById(tools, tab.tool);
@@ -2090,12 +2109,15 @@ function TabBody({ tab, tools, profile, conn, active, connect, cancelConnect, ed
         <EmptyStateDescription>{ts(($) => $.tab.closeIt)}</EmptyStateDescription>
       </EmptyState>
     );
+  } else if (profile.line && !profile.line.from) {
+    overlay = <UnreachedState name={profile.name} onChoose={editProfile} />;
   } else if (conn.status === "connecting" || conn.status === "reconnecting") {
     overlay = <ConnectingState name={profile.name} since={conn.since ?? Date.now()} onCancel={cancelConnect} />;
   } else if (conn.status === "failed" && conn.error) {
-    const route = routeById(typeof profile.fields["routeId"] === "string" ? profile.fields["routeId"] : null);
-    const routeShape = route ? { name: route.name, hops: route.hops.map((h) => ({ kind: h.kind, label: h.label, name: h.nodeName })), target: routeTargetOf(t.id, profile.fields) ?? null } : undefined;
-    const failed = <ErrorState error={conn.error} onRetry={connect} onEditProfile={editProfile} onRefresh={connect} onTrust={trust} route={routeShape} />;
+    const thing = { kind: "connection" as const, id: profile.id };
+    const tree = treeOf([...hops.values(), { thing, name: profile.name, owner: "", line: profile.line }]);
+    const path = profile.line?.from && profile.line.from.kind !== "server" ? storedSteps(tree, thingKey(thing)) : undefined;
+    const failed = <ErrorState error={conn.error} onRetry={connect} onEditProfile={editProfile} onRefresh={connect} onTrust={trust} path={path} />;
     overlay = conn.error.denied ? <DeniedTab error={conn.error} tool={t.label} profile={profile.name} onRefresh={connect} fallback={failed} /> : failed;
   } else if (conn.status === "disconnected") {
     overlay = <DisconnectedState name={profile.name} onConnect={connect} />;
@@ -2122,6 +2144,22 @@ function TabBody({ tab, tools, profile, conn, active, connect, cancelConnect, ed
         </div>
       </PlaceMenu>
     </PlaceLinkContext>
+  );
+}
+
+/** Reached from nothing (mockup state-unreached): never read as this server. */
+function UnreachedState({ name, onChoose }: { name: string; onChoose: () => void }) {
+  const { t } = useTranslation("network");
+  return (
+    <Alert intent="warning" className="m-inset-md">
+      <AlertTitle>{t(($) => $.unreached.title, { name })}</AlertTitle>
+      <AlertDescription>
+        {t(($) => $.unreached.line)}
+        <Button size="small" appearance="primary" className="ms-inline-sm" onClick={onChoose}>
+          {t(($) => $.unreached.choose)}
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }
 

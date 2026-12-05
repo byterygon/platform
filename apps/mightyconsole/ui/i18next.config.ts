@@ -14,9 +14,9 @@ const NOT_CONVERTED = [
   "src/app/!(states|sign-in|sign-in-page|auth-shell|account-gate|App|tab-strip|shortcuts|nav-row|conn-status|access|access-ui|my-access|session|session-ui|account-menu|confirmations|missing-profile|page|form-parts|secret-control|sharing).{ts,tsx}",
   // TSK-177 Settings sections.
   "src/app/dialogs/SettingsDialog.tsx",
-  "src/app/routes/**",
   "src/app/ssh-hosts/**",
-  "src/app/map/**",
+  // The proxy form moved from the removed route screens; TSK-177 converts it with the other Settings forms.
+  "src/app/network/ProxyForm.tsx",
   "src/profiles/!(transfer).ts",
   // TSK-178 admin and audit.
   "src/app/admin/**",
@@ -162,7 +162,6 @@ export default defineConfig({
       // A role and a place; the IdP's own name; a route (glossary: stays English).
       "workspaces:general.access",
       "workspaces:who.idp",
-      "workspaces:conns.route",
     ],
   },
   lint: {

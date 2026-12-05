@@ -1,0 +1,137 @@
+{
+  "confirm": {
+    "button": "Confirm",
+    "by": "Confirmed by {{who}}, {{when}}.",
+    "cwd": "Working directory: {{path}}",
+    "env": "Variables: {{names}}",
+    "open": "Read and confirm…",
+    "runsOn": "It runs on {{host}}, each time something behind it connects.",
+    "title": "Confirm the command into {{name}}",
+    "usedBy": "Used by {{names}}.",
+    "written": "Written:"
+  },
+  "delete": {
+    "close": "Close",
+    "line": "Nothing is reached from it.",
+    "open": "Open",
+    "refused": "{{name}} cannot be deleted",
+    "refusedLine_one": "{{count}} thing is reached from it. Give it another Reached from, or delete it first.",
+    "refusedLine_other": "{{count}} things are reached from it. Give them another Reached from, or delete them first.",
+    "title": "Delete {{name}}?"
+  },
+  "drop": {
+    "lead": "Its saved secrets are removed. Set them again here, or later in the connection's form.",
+    "move": "Move",
+    "password": "Password",
+    "title": "Change how {{name}} is reached?"
+  },
+  "field": {
+    "args": "Arguments, one per line",
+    "argsHint": "No shell. {host} and {port} are the next address.",
+    "command": "Command run on {{host}}",
+    "commandHint": "{host} and {port} are the next address.",
+    "cwd": "Working directory",
+    "cwdPlaceholder": "The server's own",
+    "env": "Environment",
+    "envAdd": "Add variable",
+    "envHint": "The program starts with a clean environment plus these. A secret's value is write-only.",
+    "envName": "Variable {{n}} name",
+    "envRemove": "Remove variable {{n}}",
+    "envSecret": "Secret",
+    "envSet": "Set (type to replace)",
+    "envUnset": "Not set",
+    "envValue": "Variable {{n}} value",
+    "program": "Program",
+    "programHint": "An absolute path, or a name on the server's PATH."
+  },
+  "from": {
+    "choose": "Reached from nothing: choose",
+    "hint": "The machine or proxy that opens the connection to this one. This server means Mightyconsole opens it itself: over TCP, with a local command or through the system proxy. Only things of the same owner are listed.",
+    "hosts": "SSH hosts",
+    "how": "How",
+    "label": "Reached from",
+    "loop": "reached through {{name}}: a loop",
+    "ownersOnly": "Only the SSH hosts and proxies of the same owner are listed.",
+    "parentFrom": "from {{name}}",
+    "parentUnreached": "reached from nothing",
+    "proxies": "Proxies",
+    "server": "This server",
+    "serverWays": "TCP, command, system proxy"
+  },
+  "impact": {
+    "after": "After",
+    "cancel": "Cancel",
+    "confirm": "Change for all",
+    "count_one": "{{count}} thing is reached through it.",
+    "count_other": "{{count}} things are reached through it.",
+    "hidden_one": "and {{count}} more you cannot see",
+    "hidden_other": "and {{count}} more you cannot see",
+    "kept": "They will be sent along the new path.",
+    "keptTitle": "Their passwords are kept",
+    "now": "Now",
+    "title": "Change how {{name}} is reached?"
+  },
+  "map": {
+    "addConnection": "Connection",
+    "addHost": "SSH host",
+    "addHttpProxy": "HTTP proxy",
+    "addSocksProxy": "SOCKS5 proxy",
+    "allOwners": "All owners",
+    "back": "SSH hosts and proxies",
+    "below": "Below it: {{names}}",
+    "belowCount_one": "{{count}} below",
+    "belowCount_other": "{{count}} below",
+    "chip_one": "{{name}} · {{count}} connection",
+    "chip_other": "{{name}} · {{count}} connections",
+    "connections": "Connections have Reached from in their own forms too; dragging a line to one here edits the same thing.",
+    "delete": "Delete",
+    "details": "Details",
+    "edit": "Edit",
+    "fold": "Fold its connections",
+    "help": "Drag from the dot on a node to the thing it should reach. Click a thing to see how it is reached.",
+    "label": "Network map: how each thing is reached from this server",
+    "loop": "That would make a loop.",
+    "newProxy": "New proxy",
+    "notConfirmed": "Not confirmed",
+    "otherOwner": "That belongs to another owner.",
+    "owner": "Owner",
+    "save": "Save",
+    "saved": "Saved.",
+    "test": "Test",
+    "tested": "Test passed: {{name}}",
+    "unfold": "Show its connections",
+    "unreached": "Nothing",
+    "waiting": "Waiting",
+    "waitingLine": "Nothing behind {{name}} can be tested or connected until someone reads this command."
+  },
+  "method": {
+    "command": "Local command",
+    "connect": "Proxy CONNECT",
+    "sshChannel": "SSH channel",
+    "sshCommand": "SSH command",
+    "systemProxy": "System proxy",
+    "tcp": "TCP"
+  },
+  "notice": {
+    "dismiss": "Dismiss",
+    "line": "Every connection takes the same hops as before. A machine that was reached two ways now appears twice, with its key and trusted host key: {{names}}. To merge them, reach everything from one and delete the other.",
+    "title": "Routes are now lines on this map"
+  },
+  "path": {
+    "label": "Path: {{steps}}",
+    "separator": ", ",
+    "step": "{{method}} to {{name}}"
+  },
+  "refusal": {
+    "directOnly": "This tool cannot follow a path yet: it is reached from this server over TCP.",
+    "hostAccess": "A local command and the system proxy run or read something on this server's machine: they need profiles.hostAccess.",
+    "socketMethod": "A unix socket is on this server's own machine, or an SSH host opens it over an SSH channel.",
+    "socketProxy": "Choose an SSH host, or This server for a socket on this server's own machine. For an Engine behind a proxy, use TCP.",
+    "socketProxyTitle": "A proxy cannot open a unix socket"
+  },
+  "unreached": {
+    "choose": "Choose Reached from…",
+    "line": "It has not been connected directly. Choose where it is reached from.",
+    "title": "{{name}} is not reached from anything yet"
+  }
+}

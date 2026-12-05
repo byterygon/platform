@@ -796,6 +796,13 @@ fn the_procedures_of_the_spec() {
         // The messaging core, spec §5.8.
         // The lines of the connection tree (DOC-29, TSK-211).
         (
+            "lines.adopt",
+            Mutation,
+            "profiles.personal",
+            Risk::Write,
+            defaults,
+        ),
+        (
             "lines.confirm",
             Mutation,
             "profiles.personal",

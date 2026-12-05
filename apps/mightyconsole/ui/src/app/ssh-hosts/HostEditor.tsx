@@ -15,9 +15,13 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import type { DockerAuth, SshHostView } from "@/gen/api";
+import type { DockerAuth, ImpactOutput, SshHostView } from "@/gen/api";
+import { directDraft } from "@/profiles/tree";
+import { ImpactDialog } from "../network/ImpactDialog";
+import { ReachedFrom } from "../network/ReachedFrom";
+import { draftSteps, storedSteps, useHopTree, useHostAccess } from "../network/useHopTree";
 import { PlugConnected } from "@/lib/icons";
-import { AUTH_LABELS, DEFAULT_KEEPALIVE_SEC, DEFAULT_SSH_PORT, type HostErrors, type SavedHost, type SshHostDraft, type SshHostSecret, addressOf, draftOf, emptyDraft, fieldsOf, saveHost, testHost, validateHost } from "@/profiles/ssh-hosts";
+import { changesBelow, AUTH_LABELS, DEFAULT_KEEPALIVE_SEC, DEFAULT_SSH_PORT, type HostErrors, type SavedHost, type SshHostDraft, type SshHostSecret, addressOf, draftOf, emptyDraft, fieldsOf, saveHost, testHost, validateHost } from "@/profiles/ssh-hosts";
 import type { MightyClient } from "../client";
 import { HostKeyDialog, keyTypeLabel } from "../dialogs/HostKeyDialog";
 import { describeError } from "../messages";
@@ -56,12 +60,16 @@ export function HostEditor({ open, onOpenChange, client, host, ownerByDefault = 
   const [saveError, setSaveError] = useState<DescribedError | null>(null);
   const [test, setTest] = useState<TestState>({ status: "idle" });
   const [trusting, setTrusting] = useState(false);
+  const [impact, setImpact] = useState<ImpactOutput | null>(null);
+  const tree = useHopTree();
+  const hostAccess = useHostAccess();
   useEffect(() => {
     if (!open) return;
     setDraft(host ? draftOf(host) : { ...emptyDraft(), owner: ownerByDefault });
     setErrors({});
     setSaveError(null);
     setTest({ status: "idle" });
+    setImpact(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, host?.id]);
 
@@ -80,14 +88,21 @@ export function HostEditor({ open, onOpenChange, client, host, ownerByDefault = 
     setSecret("privateKey", await file.text());
   };
 
-  const save = async () => {
+  const save = async (impactSeen?: number) => {
     const next = validateHost(draft, stored);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await saveHost(client, draft, host);
+      if (host && impactSeen === undefined && changesBelow(draft, host)) {
+        const below = await client.lines.impact({ thing: { kind: "sshHost", id: host.id } });
+        if (below.total > 0) {
+          setImpact(below);
+          return;
+        }
+      }
+      const saved = await saveHost(client, draft, host, impactSeen);
       onSaved?.(saved);
       onOpenChange(false);
     } catch (e) {
@@ -239,8 +254,20 @@ export function HostEditor({ open, onOpenChange, client, host, ownerByDefault = 
               </FieldDescription>
             </Field>
             {!host ? (
-              <OwnerChoice what="sshHost" owners={[...new Set([ownerByDefault, ...owners])]} value={draft.owner} onChange={(owner) => set({ owner })} />
+              <OwnerChoice what="sshHost" owners={[...new Set([ownerByDefault, ...owners])]} value={draft.owner} onChange={(owner) => set({ owner, line: directDraft() })} />
             ) : null}
+            <ReachedFrom
+              tree={tree}
+              owner={draft.owner}
+              selfKey={host ? `sshHost/${host.id}` : undefined}
+              name={draft.name.trim() || "SSH host"}
+              kind={{ kind: "sshHost" }}
+              draft={draft.line}
+              stored={host?.line?.env}
+              hostAccess={hostAccess}
+              disabled={readOnly}
+              onChange={(line) => set({ line })}
+            />
             {host && host.usedBy.length > 0 ? (
               <Field>
                 <FieldLabel>Used by</FieldLabel>
@@ -275,6 +302,18 @@ export function HostEditor({ open, onOpenChange, client, host, ownerByDefault = 
             {saveError ? <ErrorState error={saveError} /> : null}
           </form>
         </SheetBody>
+        <ImpactDialog
+          impact={impact}
+          name={host?.name ?? ""}
+          now={host ? storedSteps(tree, `sshHost/${host.id}`) : []}
+          after={draftSteps(tree, draft.name.trim(), draft.line)}
+          onCancel={() => setImpact(null)}
+          onConfirm={() => {
+            const seen = impact?.total;
+            setImpact(null);
+            void save(seen);
+          }}
+        />
         <HostKeyDialog
           open={trusting && failedKey !== undefined}
           name={draft.name.trim() || "SSH host"}

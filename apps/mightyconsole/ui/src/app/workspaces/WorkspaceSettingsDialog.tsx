@@ -23,7 +23,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AssignmentWire, Me, WorkspaceView } from "@/gen/api";
 import { useFormat } from "@/i18n/format";
 import { Add, ArrowExport, ChevronDown, Clock, Cube, Delete, Document, Edit, Person, Shield } from "@/lib/icons";
-import { useRoutes } from "@/profiles/routes";
 import type { ProfileRecord } from "@/profiles/record";
 import { toolIcon } from "@/tools/registry";
 import type { DescribedError, ToolModule } from "@/tools/types";
@@ -31,10 +30,10 @@ import { useAccess } from "../access-ui";
 import type { MightyClient } from "../client";
 import { SettingRow } from "../dialogs/SettingsDialog";
 import { describeError } from "../messages";
-import { RouteEditor } from "../routes/RouteEditor";
-import { RoutesSection } from "../routes/RoutesSection";
 import { HostEditor } from "../ssh-hosts/HostEditor";
 import { HostsSection } from "../ssh-hosts/HostsSection";
+import { useHopTree } from "../network/useHopTree";
+import { parentKey } from "@/profiles/tree";
 import { ErrorState, LoadingRows } from "../states";
 import { AssignmentDialog, PersonPicker, groupKind, nameOf, rememberNames, resolveNames, useNames } from "./AssignmentDialog";
 import { type OwnerKey, ownerKey } from "./owners";
@@ -113,14 +112,14 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
   const [filter, setFilter] = useState("");
   const [roles, setRoles] = useState<string[]>(["viewer", "operator"]);
   const names = useNames();
-  const routes = useRoutes();
+  const hops = useHopTree();
 
   const tenant = isTenantAdmin(me);
   const admin = view?.admin === true;
   const runs = admin || tenant;
   const owner = `workspace:${workspaceId}`;
-  // Add SSH host / Add route from the Connections tab (TSK-198); the new one shows in its own tab.
-  const [adding, setAdding] = useState<"host" | "route" | null>(null);
+  // Add SSH host from the Connections tab (TSK-198); the new one shows in its own tab.
+  const [adding, setAdding] = useState<"host" | null>(null);
   const connections = useMemo(() => profiles.filter((p) => ownerKey(p.owner) === owner).sort((a, b) => a.name.localeCompare(b.name)), [profiles, owner]);
 
   const load = async () => {
@@ -418,9 +417,10 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
     </TabsContent>
   ) : null;
 
-  const routeName = (p: ProfileRecord) => {
-    const id = p.fields["routeId"];
-    return typeof id === "string" && id !== "" ? (routes.find((r) => r.id === id)?.name ?? id) : t(($) => $.conns.direct);
+  const reachedFrom = (p: ProfileRecord) => {
+    const from = p.line?.from;
+    if (!from) return t(($) => $.conns.nothing);
+    return from.kind === "server" ? t(($) => $.conns.server) : (hops.get(parentKey(from))?.name ?? t(($) => $.unknown));
   };
   const conns = view ? (
     <TabsContent value="connections" className="flex min-w-0 flex-col gap-stack-sm">
@@ -450,7 +450,6 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
                 : null}
               {onAddProfile ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem onClick={() => setAdding("host")}>{t(($) => $.conns.addHost)}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAdding("route")}>{t(($) => $.conns.addRoute)}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
@@ -495,7 +494,7 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
                     </span>
                   </TableCell>
                   <TableCell className="font-mono">{tool?.targetOf?.(p) ?? ""}</TableCell>
-                  <TableCell>{routeName(p)}</TableCell>
+                  <TableCell>{reachedFrom(p)}</TableCell>
                   <TableCell className="text-fg-muted">{secrets === 0 ? "—" : t(($) => $.conns.secretsSet, { count: secrets })}</TableCell>
                   <TableCell align="end">
                     {runs ? (
@@ -560,7 +559,6 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
                 {runs ? <TabsTrigger value="access">{t(($) => $.tab.access)}</TabsTrigger> : null}
                 <TabsTrigger value="connections">{t(($) => $.tab.connections)}</TabsTrigger>
                 {runs ? <TabsTrigger value="sshHosts">{t(($) => $.tab.sshHosts)}</TabsTrigger> : null}
-                {runs ? <TabsTrigger value="routes">{t(($) => $.tab.routes)}</TabsTrigger> : null}
               </TabsList>
               {general}
               {access}
@@ -568,11 +566,6 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
               {runs ? (
                 <TabsContent value="sshHosts" className="flex min-w-0 flex-col gap-stack-sm">
                   <HostsSection client={client} owner={owner} canAdd={admin} />
-                </TabsContent>
-              ) : null}
-              {runs ? (
-                <TabsContent value="routes" className="flex min-w-0 flex-col gap-stack-sm">
-                  <RoutesSection client={client} owner={owner} canAdd={admin} />
                 </TabsContent>
               ) : null}
             </Tabs>
@@ -606,19 +599,6 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, client, workspaceI
             onSaved={() => {
               setAdding(null);
               setTab("sshHosts");
-            }}
-          />
-        ) : null}
-        {adding === "route" ? (
-          <RouteEditor
-            open
-            onOpenChange={(o) => !o && setAdding(null)}
-            client={client}
-            kind="path"
-            ownerByDefault={owner}
-            onSaved={() => {
-              setAdding(null);
-              setTab("routes");
             }}
           />
         ) : null}

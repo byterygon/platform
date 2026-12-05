@@ -4,7 +4,7 @@
 // reaches) with the Docker, Temporal and LangGraph profiles beside it. The server's checks:
 // tests/routes.rs (storage, ownership, confirmation, routes.test through an in-process proxy),
 // tests/docker.rs and tests/langgraph.rs (the tools through a route), tests/routes_lab.rs (feature
-// lab-tests) and net-route's own lab test. The UI's: test/routes.test.tsx (jsdom). Run
+// lab-tests) and net-route's own lab test. The UI's: test/network.test.tsx (jsdom). Run
 // `pnpm --filter @byterygon/mightyconsole acceptance routes --lab-up --strict`.
 import { type Checklist, cargo, command, vitest } from "../checklist.mts";
 
@@ -24,7 +24,7 @@ export default {
       checks: [
         cargo("a_route_goes_through_its_owner_s_proxies_and_hosts_and_they_stay_while_it_uses_them"),
         cargo("hops_become_a_path_of_links_and_back"),
-        vitest("test/routes.test.tsx", "export and import"),
+        vitest("test/connection-tree.test.ts", "export and import"),
       ],
     },
     {
@@ -58,7 +58,7 @@ export default {
         cargo("a_test_reports_each_hop_and_names_the_one_that_failed"),
         cargo("a_hop_that_refuses_is_named_in_docker_s_error"),
         cargo("temporal_s_error_names_the_hop_through_tonic"),
-        vitest("test/routes.test.tsx", "the path figure"),
+        vitest("test/network.test.tsx", "a failing hop"),
       ],
     },
     {
@@ -71,13 +71,7 @@ export default {
       id: "command-hop",
       text: "(DOC-23 4.4, 11.3, (s)) A local command needs profiles.hostAccess; a command starts not confirmed and cannot be tested, chosen or used until a person confirms it after reading it in full; a changed argument asks again.",
       lab: false,
-      checks: [cargo("a_command_hop_needs_host_access_and_a_confirmation_and_a_change_asks_again"), vitest("test/routes.test.tsx", "a saved command asks to be confirmed")],
-    },
-    {
-      id: "editor",
-      text: "(DOC-23 §10, (p)) A workspace's Routes (and, since TSK-165, Settings → Network beside the map) lists the routes with their hops; the route editor reorders hops by drag, keyboard and buttons, tests the draft one line per hop and saves; every profile sheet of a tool that takes routes has Connect through (Direct, the routes, New route…, Route missing with its own confirmation).",
-      lab: false,
-      checks: [vitest("test/routes.test.tsx", "Settings → Routes"), vitest("test/routes.test.tsx", "the route editor"), vitest("test/routes.test.tsx", "Connect through")],
+      checks: [cargo("a_command_hop_needs_host_access_and_a_confirmation_and_a_change_asks_again"), vitest("test/network.test.tsx", "a command is read before it is confirmed")],
     },
   ],
 } satisfies Checklist;

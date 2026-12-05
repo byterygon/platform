@@ -29,6 +29,8 @@ export interface ProfileRecord {
   access?: string;
   /** Whose a server record is. */
   owner?: { kind: "personal"; user?: string | null } | { kind: "shared" } | { kind: "workspace"; id: string };
+  /** Its Reached from (DOC-29), as the server answered it. */
+  line?: import("@/gen/api").LineView;
   /** The secrets a server record holds (browser keys), set but never shown. */
   storedSecrets?: string[];
   /** Who set each stored secret (browser key) and when (Unix ms): status only, never a value. */

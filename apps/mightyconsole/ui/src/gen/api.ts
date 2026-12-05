@@ -10,7 +10,7 @@ export const API_VERSION = "0.1.0";
 /** Frame protocol major. */
 export const PROTOCOL = 1;
 /** Sent in Hello; the server refuses any other value with `VersionMismatch`. */
-export const SCHEMA_HASH = "sha256:1cc7781b5d34a5d8284b4001e787d867f5b75703988b8f41904ec339aefe5fc1";
+export const SCHEMA_HASH = "sha256:b2933ec2f61b10a97a788c053feb664da3dde11a7103b079830b5e042964f666";
 
 // ---- Types
 
@@ -5722,6 +5722,7 @@ export interface Procedures {
   readonly "langgraph.values.node": ProcedureDef<"query", PayloadNodeInput, PayloadNode, ToolError>;
   readonly "langgraph.values.open": ProcedureDef<"query", ReadValueInput, ValueStub, ToolError>;
   readonly "langgraph.values.query": ProcedureDef<"query", PayloadQueryInput, PayloadQueryOutput, ToolError>;
+  readonly "lines.adopt": ProcedureDef<"mutation", Empty, Empty, ToolError>;
   readonly "lines.confirm": ProcedureDef<"mutation", LineConfirmInput, Empty, ToolError>;
   readonly "lines.impact": ProcedureDef<"query", ImpactInput, ImpactOutput, ToolError>;
   readonly "links.confirm": ProcedureDef<"mutation", IdInput, LinkView, ToolError>;
@@ -6067,6 +6068,7 @@ export interface Api {
     };
   };
   readonly lines: {
+    readonly adopt: Procedures["lines.adopt"];
     readonly confirm: Procedures["lines.confirm"];
     readonly impact: Procedures["lines.impact"];
   };
@@ -7538,6 +7540,16 @@ export const procedures: Api = {
     },
   },
   lines: {
+    adopt: {
+      name: "lines.adopt",
+      kind: "mutation",
+      perm: "profiles.personal",
+      risk: "Write",
+      agent: "hidden",
+      deprecated: false,
+      timeoutDefaultMs: 30000,
+      timeoutMaxMs: 300000,
+    },
     confirm: {
       name: "lines.confirm",
       kind: "mutation",

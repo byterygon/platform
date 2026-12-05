@@ -29,6 +29,6 @@
     "tls": "Lỗi TLS"
   },
   "remoteCode": "Mã <code>{{code}}</code>.",
-  "throughRoute": "Qua route <b>{{route}}</b>: {{hop}} bị lỗi.",
+  "through": "Qua <b>{{name}}</b>: {{hop}} bị lỗi.",
   "unreachable": "Không liên lạc được với máy chủ."
 }

@@ -2,33 +2,31 @@
 // and 12): a connection changes owner with `profiles.move`. Personal → a workspace only by its
 // owner when they are a workspace admin there; a workspace → Shared with `profiles.manage`; a
 // workspace → another workspace with admin rights in both; never back to Personal (Duplicate as
-// personal copies the settings, never the secrets). A route or SSH host the new owner does not own
-// is replaced first. The server decides each case again; this dialog only says what it would.
-// SSH hosts and routes move the same way (`sshHosts.move`, `routes.move`, TSK-198): a host only
-// while nothing names it, a route with a replacement for each hop the new owner does not own,
-// its commands then confirmed again (DOC-27 OQ 17 d, e).
+// personal copies the settings, never the secrets). A thing reached from a host or proxy the new
+// owner does not own is given a Reached from of theirs (DOC-29). The server decides each case
+// again; this dialog only says what it would. SSH hosts move the same way (`sshHosts.move`), only
+// while nothing is reached through them.
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { InfoHint } from "@/components/ui/info-hint";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectItem } from "@/components/ui/select";
-import type { Me, RouteView, SshHostView } from "@/gen/api";
+import type { Me, SshHostView } from "@/gen/api";
 import { Copy } from "@/lib/icons";
-import { reloadRoutes, useProxies, useRoutes } from "@/profiles/routes";
+import { type LineDraft, draftOfLine, lineInput, parentKey, directDraft } from "@/profiles/tree";
+import { ReachedFrom, draftRefusal } from "../network/ReachedFrom";
+import { useHopTree, useHostAccess } from "../network/useHopTree";
 import type { ProfileRecord } from "@/profiles/record";
-import { reloadSshHosts, useSshHosts } from "@/profiles/ssh-hosts";
+import { reloadSshHosts } from "@/profiles/ssh-hosts";
 import { holdsAnywhere } from "../access";
 import { useAccess } from "../access-ui";
 import type { MightyClient } from "../client";
 import { describeError } from "../messages";
 import { ErrorState } from "../states";
 import type { DescribedError } from "@/tools/types";
-import { HintLabel } from "../form-parts";
 import { OwnerIcon } from "../workspaces/OwnerChoice";
 import { type OwnerKey, PERSONAL, SHARED, ownerKey, ownerLabel, ownerWire, workspaceNames, workspaceOf } from "../workspaces/owners";
 
@@ -60,42 +58,38 @@ export interface OwnerMoveDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client: MightyClient;
-  /** What moves: a connection, or an SSH host, or a route (exactly one). */
+  /** What moves: a connection or an SSH host (exactly one). */
   profile?: ProfileRecord;
   host?: SshHostView;
-  route?: RouteView;
   onMoved?: () => Promise<void> | void;
   /** Opens Add connection with this one's settings, owned by the person (no secrets). */
   onDuplicatePersonal?: (profile: ProfileRecord) => void;
 }
 
-const DIRECT = "__direct__";
-
-export function OwnerMoveDialog({ open, onOpenChange, client, profile, host: movingHost, route: movingRoute, onMoved, onDuplicatePersonal }: OwnerMoveDialogProps) {
+export function OwnerMoveDialog({ open, onOpenChange, client, profile, host: movingHost, onMoved, onDuplicatePersonal }: OwnerMoveDialogProps) {
   const { t } = useTranslation("workspaces");
   const { me } = useAccess();
   const names = workspaceNames(me);
-  const routes = useRoutes();
-  const hosts = useSshHosts();
-  const proxies = useProxies();
-  const item = (profile ?? movingHost ?? movingRoute)!;
+  const tree = useHopTree();
+  const hostAccess = useHostAccess();
+  const item = (profile ?? movingHost)!;
   const from = ownerKey(item.owner);
   const targets = useMemo(() => [PERSONAL, ...(me?.workspaces ?? []).map((w) => `workspace:${w.id}`), SHARED].filter((o) => o !== from), [me, from]);
   // A host something names stays where it is (the server refuses it, DOC-27 OQ 17 d).
   const hostInUse = movingHost !== undefined && movingHost.usedBy.length + movingHost.usedByHidden > 0;
   const firstAllowed = hostInUse ? null : (targets.find((o) => moveRefusal(me, item, o) === null) ?? null);
   const [to, setTo] = useState<OwnerKey | null>(firstAllowed);
-  const [route, setRoute] = useState<string | null>(null);
-  const [host, setHost] = useState<string | null>(null);
-  const [hops, setHops] = useState<Record<string, string>>({});
+  const [line, setLine] = useState<LineDraft>(directDraft);
+  // What it is reached from stays only when the new owner owns it too: else one of theirs is chosen.
+  const stored = (profile ?? movingHost)?.line;
+  const above = stored?.from && stored.from.kind !== "server" ? tree.get(parentKey(stored.from)) : undefined;
+  const needsLine = to !== null && stored?.from !== undefined && stored.from !== null && stored.from.kind !== "server" && above?.owner !== to;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DescribedError | null>(null);
   useEffect(() => {
     if (!open) return;
     setTo(firstAllowed);
-    setRoute(null);
-    setHost(null);
-    setHops({});
+    setLine({ ...draftOfLine(stored), from: null });
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item.id]);
@@ -117,28 +111,8 @@ export function OwnerMoveDialog({ open, onOpenChange, client, profile, host: mov
     }
   };
 
-  // What cannot follow: a route or SSH host of the old owner (DOC-27 §3.4).
-  const routeId = profile && typeof profile.fields["routeId"] === "string" && profile.fields["routeId"] !== "" ? profile.fields["routeId"] : null;
-  const hostId = profile && typeof profile.fields["sshHostId"] === "string" && profile.fields["sshHostId"] !== "" ? profile.fields["sshHostId"] : null;
-  const currentRoute = routeId ? routes.find((r) => r.id === routeId) : undefined;
-  const currentHost = hostId ? hosts.find((h) => h.id === hostId) : undefined;
-  const routeStays = to !== null && routeId !== null && (currentRoute === undefined || ownerKey(currentRoute.owner) !== to);
-  const hostStays = to !== null && hostId !== null && (currentHost === undefined || ownerKey(currentHost.owner) !== to);
-  const routeChoices = to ? routes.filter((r) => ownerKey(r.owner) === to && r.confirmed) : [];
-  const hostChoices = to ? hosts.filter((h) => ownerKey(h.owner) === to) : [];
-  // A route's hops through a proxy or SSH host the new owner does not own: each needs one of theirs.
-  const hopNeeds = to === null || !movingRoute
-    ? []
-    : movingRoute.hops.flatMap((h) => {
-        const id = h.sshHostId ?? h.proxyId;
-        if (!id) return [];
-        const list: readonly { id: string; name: string; owner: { kind: string; id?: string } }[] = h.sshHostId ? hosts : proxies;
-        const current = list.find((x) => x.id === id);
-        if (current && ownerKey(current.owner) === to) return [];
-        return [{ id, label: current?.name ?? h.label, host: h.sshHostId !== undefined, choices: list.filter((x) => ownerKey(x.owner) === to) }];
-      });
-  const commands = movingRoute?.hops.some((h) => h.command !== undefined || h.program !== undefined) ?? false;
-  const ready = to !== null && (!routeStays || route !== null) && (!hostStays || host !== null) && hopNeeds.every((n) => hops[n.id] !== undefined);
+  const kind = profile ? ({ kind: "connection", tool: profile.tool, fields: profile.fields } as const) : ({ kind: "sshHost" } as const);
+  const ready = to !== null && (!needsLine || (line.from !== null && draftRefusal(kind, line) === null));
   const fromLabel = ownerLabel(from, names);
 
   const move = async () => {
@@ -146,19 +120,12 @@ export function OwnerMoveDialog({ open, onOpenChange, client, profile, host: mov
     setBusy(true);
     setError(null);
     try {
+      const moved = needsLine ? { line: lineInput(line) } : {};
       if (profile) {
-        await client.profiles.move({
-          id: profile.id,
-          owner: ownerWire(to),
-          ...(hostStays && host ? { sshHostId: host } : {}),
-          ...(routeStays && route !== null ? { routeId: route === DIRECT ? "" : route } : {}),
-        });
+        await client.profiles.move({ id: profile.id, owner: ownerWire(to), ...moved });
       } else if (movingHost) {
-        await client.sshHosts.move({ id: movingHost.id, owner: ownerWire(to) });
+        await client.sshHosts.move({ id: movingHost.id, owner: ownerWire(to), ...moved });
         await reloadSshHosts(client);
-      } else if (movingRoute) {
-        await client.routes.move({ id: movingRoute.id, owner: ownerWire(to), ...(hopNeeds.length > 0 ? { replacements: Object.fromEntries(hopNeeds.map((n) => [n.id, hops[n.id]!])) } : {}) });
-        await reloadRoutes(client);
       }
       await onMoved?.();
       onOpenChange(false);
@@ -202,62 +169,8 @@ export function OwnerMoveDialog({ open, onOpenChange, client, profile, host: mov
               <AlertDescription>{hostInUse ? t(($) => $.move.hostInUseLine, { users: movingHost.usedBy.map((u) => u.name).join(", ") || String(movingHost.usedByHidden) }) : from === PERSONAL ? t(($) => $.move.nowherePersonal) : profile ? t(($) => $.move.nowhereLine) : t(($) => $.move.nowhereOther)}</AlertDescription>
             </Alert>
           ) : null}
-          {!nowhere
-            ? hopNeeds.map((n) => (
-                <Field key={n.id}>
-                  <HintLabel hint={t(($) => $.move.hopHint, { hop: n.label, owner: ownerLabel(to ?? from, names) })}>{n.host ? t(($) => $.move.hopHost, { hop: n.label }) : t(($) => $.move.hopProxy, { hop: n.label })}</HintLabel>
-                  <Select
-                    aria-label={n.host ? t(($) => $.move.hopHost, { hop: n.label }) : t(($) => $.move.hopProxy, { hop: n.label })}
-                    placeholder={n.host ? t(($) => $.move.pickHost) : t(($) => $.move.pickProxy)}
-                    items={n.choices.map((c) => ({ value: c.id, label: c.name }))}
-                    value={hops[n.id] ?? null}
-                    onValueChange={(v) => setHops((h) => (v ? { ...h, [n.id]: String(v) } : Object.fromEntries(Object.entries(h).filter(([k]) => k !== n.id))))}
-                  >
-                    {n.choices.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </Select>
-                </Field>
-              ))
-            : null}
-          {!nowhere && to !== null && commands ? (
-            <Alert intent="info">
-              <AlertTitle>{t(($) => $.move.commandsAgain)}</AlertTitle>
-              <AlertDescription>{t(($) => $.move.commandsAgainLine, { owner: ownerLabel(to, names) })}</AlertDescription>
-            </Alert>
-          ) : null}
-          {!nowhere && hostStays ? (
-            <Field>
-              <HintLabel hint={t(($) => $.move.hostHint, { owner: ownerLabel(to ?? from, names) })}>{t(($) => $.move.host)}</HintLabel>
-              <Select aria-label={t(($) => $.move.host)} placeholder={t(($) => $.move.pickHost)} items={hostChoices.map((h) => ({ value: h.id, label: h.name }))} value={host} onValueChange={(v) => setHost(v ? String(v) : null)}>
-                {hostChoices.map((h) => (
-                  <SelectItem key={h.id} value={h.id}>
-                    {h.name}
-                  </SelectItem>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          {!nowhere && routeStays ? (
-            <Field>
-              <HintLabel hint={t(($) => $.move.routeHint, { route: currentRoute?.name ?? routeId ?? "", owner: ownerLabel(to ?? from, names) })}>{t(($) => $.move.route)}</HintLabel>
-              <Select
-                aria-label={t(($) => $.move.route)}
-                placeholder={t(($) => $.move.pickRoute, { owner: ownerLabel(to ?? from, names) })}
-                items={[{ value: DIRECT, label: t(($) => $.conns.direct) }, ...routeChoices.map((r) => ({ value: r.id, label: r.name }))]}
-                value={route}
-                onValueChange={(v) => setRoute(v ? String(v) : null)}
-              >
-                {routeChoices.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-                <SelectItem value={DIRECT}>{t(($) => $.conns.direct)}</SelectItem>
-              </Select>
-            </Field>
+          {!nowhere && needsLine ? (
+            <ReachedFrom tree={tree} owner={to} name={item.name} kind={kind} draft={line} hostAccess={hostAccess} onChange={setLine} />
           ) : null}
           {!nowhere && to !== null && from === PERSONAL ? (
             <Alert intent="warning">

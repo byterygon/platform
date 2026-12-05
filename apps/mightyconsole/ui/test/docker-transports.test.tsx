@@ -41,10 +41,9 @@ const PEM = "-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----\n";
 const STAMP = { acceptedBy: "human:account:ada", acceptedAt: "2026-11-24T09:00:00Z" };
 
 describe("profile", () => {
-  test("a profile saved before transports is SSH, and validates as it did", () => {
-    expect(transportOf({ sshHostId: "H1" })).toBe("ssh");
+  test("a record from before the tree, without a transport, reads as a socket", () => {
+    expect(transportOf({ sshHostId: "H1" })).toBe("socket");
     expect(profile.validate(record({ sshHostId: "H1", socketPath: "/var/run/docker.sock" }))).toEqual({});
-    expect(Object.keys(profile.validate(record({ sshHostId: "" })))).toEqual(["sshHostId"]);
   });
 
   test("a local socket needs a path the server can open", () => {
@@ -73,11 +72,10 @@ describe("profile", () => {
   });
 
   test("changing the transport keeps only the new one's fields, and gives back what was left", () => {
-    const ssh = { sshHostId: "H1", socketPath: "/run/user/1000/docker.sock" };
-    const tcp = withTransport(ssh, "tcp", undefined);
+    const socket = { transport: "socket", socketPath: "/run/user/1000/docker.sock" };
+    const tcp = withTransport(socket, "tcp", undefined);
     expect(tcp).toEqual({ transport: "tcp", host: "", tls: { enabled: true } });
-    const back = withTransport(tcp, "ssh", ssh);
-    expect(back).toEqual(ssh);
+    expect(withTransport(tcp, "socket", { socketPath: socket.socketPath })).toEqual(socket);
   });
 
   test("the client key goes up as the server's tls.clientKeyPem", () => {
@@ -144,22 +142,21 @@ describe("the form", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
-  test("the Transport control switches the fields; a TCP profile never keeps the SSH host", async () => {
-    let fields: Record<string, unknown> = { sshHostId: "H1", socketPath: "/var/run/docker.sock" };
+  test("the Transport control switches between a socket and TCP; a socket on this server warns", async () => {
+    let fields: Record<string, unknown> = { transport: "socket", socketPath: "/var/run/docker.sock" };
     render(<Harness initial={fields} onChange={(f) => (fields = f)} />);
     await settle();
     expect(byRole("group", "Transport")).not.toBeNull();
-    await click(byRole("button", /TCP/));
-    expect(defined(fields)).toEqual({ transport: "tcp", host: "", tls: { enabled: true } });
-    await click(byRole("button", /Local socket/));
-    expect(defined(fields)).toEqual({ transport: "socket", socketPath: "" });
+    expect(byRole("button", /SSH/)).toBeNull();
     expect(byText(/Whoever can open this page is root on the server's machine/)).not.toBeNull();
     await click(byRole("button", /Usual places/));
     await settle();
     await click(byText("~/.colima/default/docker.sock"));
     expect(fields["socketPath"]).toBe("~/.colima/default/docker.sock");
-    await click(byRole("button", /SSH/));
-    expect(defined(fields)).toEqual({ sshHostId: "H1", socketPath: "/var/run/docker.sock" });
+    await click(byRole("button", /TCP/));
+    expect(defined(fields)).toEqual({ transport: "tcp", host: "", tls: { enabled: true } });
+    await click(byRole("button", /Unix socket/));
+    expect(defined(fields)).toEqual({ transport: "socket", socketPath: "~/.colima/default/docker.sock" });
   });
 });
 

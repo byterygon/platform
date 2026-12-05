@@ -905,6 +905,29 @@ impl Server {
                 ));
             }
         }
+        // Routes become the connection tree (DOC-29), before anyone connects: a thing that has a
+        // line already is left as it is.
+        {
+            let service = Arc::clone(&profile_service);
+            let now = clock.now_unix_ms();
+            let report = tokio::task::spawn_blocking(move || service.migrate_to_tree(None, now))
+                .await
+                .map_err(|e| StartError::Store(format!("moving routes panicked: {e}")))?
+                .map_err(|e| {
+                    StartError::Store(format!("moving routes to the connection tree: {e}"))
+                })?;
+            if report.lines > 0 {
+                log.line(&format!(
+                    "mightyconsole-server: {} line(s) of the connection tree made ({} \
+                     connection(s), {} copied host(s) or proxies, {} reached from nothing); the \
+                     routes as they were are kept in tree_backup",
+                    report.lines,
+                    report.connections,
+                    report.copies.len(),
+                    report.unreached.len(),
+                ));
+            }
+        }
         let stored: Arc<dyn core::stored::StoredProfiles> = profile_service.clone();
         hub.set_stored_profiles(&stored);
         let sensitive = SensitiveTable::default();

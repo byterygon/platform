@@ -6,8 +6,9 @@
 // the id or the name already exists the user chooses Replace, Keep both (a new id, the name
 // suffixed " (2)") or Skip. A record of an unknown tool, or newer than the app knows, is listed
 // and skipped with the reason. Nothing is written until the user presses Import.
-import type { HopInput, ProxyFields, ProxyView, RouteKind, RouteView, SshHostFields, SshHostView } from "@/gen/api";
+import type { HopInput, LineInput, LineView, ProxyFields, ProxyView, RouteKind, RouteView, SshHostFields, SshHostView } from "@/gen/api";
 import { hopsOf } from "./routes";
+import { draftOfLine, lineInput } from "./tree";
 import type { ProfileSchema } from "@/tools/types";
 import { migrateRecord } from "./migrate";
 import { type ProfileRecord, freeName, isRecord, ulid } from "./record";
@@ -43,6 +44,8 @@ export interface ExportedProxy {
   id: string;
   name: string;
   fields: ProxyFields;
+  /** Its Reached from (DOC-29), naming the file's ids; never a secret variable's value. */
+  line?: LineInput;
 }
 
 /** An SSH host in an export file: its settings, never a secret. */
@@ -50,6 +53,7 @@ export interface ExportedHost {
   id: string;
   name: string;
   fields: SshHostFields;
+  line?: LineInput;
 }
 
 export function exportFile(
@@ -68,8 +72,23 @@ export function exportFile(
       if (h.kind === "proxy") proxyIds.add(h.proxyId);
       if (h.kind === "ssh" || h.kind === "sshCommand") named.add(h.sshHostId);
     }
-  const hosts = (options.hosts ?? []).filter((h) => named.has(h.id)).map((h) => ({ id: h.id, name: h.name, fields: structuredClone(h.fields) }));
-  const proxies = (options.proxies ?? []).filter((p) => proxyIds.has(p.id)).map((p): ExportedProxy => ({ id: p.id, name: p.name, fields: structuredClone(p.fields) }));
+  // Each connection's chain: what it is reached from, and what that is reached from.
+  const above: (LineView | undefined)[] = records.map((r) => r.line);
+  for (const id of named) above.push(options.hosts?.find((h) => h.id === id)?.line);
+  for (const id of proxyIds) above.push(options.proxies?.find((p) => p.id === id)?.line);
+  for (let i = 0; i < above.length; i++) {
+    const from = above[i]?.from;
+    if (from?.kind === "sshHost" && !named.has(from.id)) {
+      named.add(from.id);
+      above.push(options.hosts?.find((h) => h.id === from.id)?.line);
+    } else if (from?.kind === "proxy" && !proxyIds.has(from.id)) {
+      proxyIds.add(from.id);
+      above.push(options.proxies?.find((p) => p.id === from.id)?.line);
+    }
+  }
+  const lineOf = (line: LineView | undefined) => (line ? { line: importedLine(line, new Map()) } : {});
+  const hosts = (options.hosts ?? []).filter((h) => named.has(h.id)).map((h): ExportedHost => ({ id: h.id, name: h.name, fields: structuredClone(h.fields), ...lineOf(h.line) }));
+  const proxies = (options.proxies ?? []).filter((p) => proxyIds.has(p.id)).map((p): ExportedProxy => ({ id: p.id, name: p.name, fields: structuredClone(p.fields), ...lineOf(p.line) }));
   return {
     ...(hosts.length > 0 ? { sshHosts: hosts } : {}),
     ...(routes.length > 0 ? { routes } : {}),
@@ -181,6 +200,35 @@ export function remapHop(h: HopInput, ids: ReadonlyMap<string, string>): HopInpu
     default:
       return h;
   }
+}
+
+/**
+ * A line of a file as an import sends it: the file's ids replaced by those the import made. A
+ * secret variable has no value in a file, so it is left out; its command arrives not confirmed.
+ */
+export function importedLine(line: LineView | LineInput, ids: ReadonlyMap<string, string>): LineInput {
+  const from = line.from && line.from.kind !== "server" ? { ...line.from, id: ids.get(line.from.id) ?? line.from.id } : (line.from ?? null);
+  const env = (line.env ?? []).filter((v) => !v.secret).map((v) => ({ name: v.name, secret: false, value: v.value ?? "", set: true }));
+  const view: LineView = { from, method: line.method, program: line.program ?? "", args: line.args ?? [], env, cwd: line.cwd ?? "", command: line.command ?? "", needsConfirmation: false, etag: "" };
+  return lineInput(draftOfLine(view));
+}
+
+/** The file's SSH hosts and proxies, each after the one it is reached from. */
+export function parentsFirst(plan: Pick<ImportPlan, "hosts" | "proxies">): ({ kind: "sshHost"; item: ExportedHost } | { kind: "proxy"; item: ExportedProxy })[] {
+  const all = [...plan.hosts.map((item) => ({ kind: "sshHost" as const, item })), ...plan.proxies.map((item) => ({ kind: "proxy" as const, item }))];
+  const byId = new Map(all.map((x) => [x.item.id, x]));
+  const out: typeof all = [];
+  const seen = new Set<string>();
+  const visit = (x: (typeof all)[number]) => {
+    if (seen.has(x.item.id)) return;
+    seen.add(x.item.id);
+    const from = x.item.line?.from;
+    const parent = from && from.kind !== "server" ? byId.get(from.id) : undefined;
+    if (parent) visit(parent);
+    out.push(x);
+  };
+  all.forEach(visit);
+  return out;
 }
 
 function skipped(record: ProfileRecord, reason: SkipReason): ImportRow {

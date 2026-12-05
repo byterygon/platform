@@ -6,10 +6,11 @@ import echo from "./echo.json";
 import errors from "./errors.json";
 import messaging from "./messaging.json";
 import nats from "./nats.json";
+import network from "./network.json";
 import settings from "./settings.json";
 import shell from "./shell.json";
 import signIn from "./signIn.json";
 import ui from "./ui.json";
 import workspaces from "./workspaces.json";
 
-export const VI = { admin, common, dialogs, echo, errors, messaging, nats, settings, shell, signIn, ui, workspaces };
+export const VI = { admin, common, dialogs, echo, errors, messaging, nats, network, settings, shell, signIn, ui, workspaces };

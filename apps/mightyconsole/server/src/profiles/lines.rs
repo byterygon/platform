@@ -183,6 +183,23 @@ impl LinesApi {
         .await?;
         Ok(Empty {})
     }
+
+    /// After an import of an export file that has routes: gives the caller's own things that
+    /// have no Reached from their line, as the migration does (DOC-29 "Migration"). Nothing
+    /// of anyone else is touched, and a thing with a line stays as it is.
+    #[rpc::mutation(perm = "profiles.personal", risk = Risk::Write)]
+    async fn adopt(&self, ctx: Ctx, _input: Empty) -> ToolResult<Empty> {
+        let s = super::routes_api::service(&self.0)?;
+        let user = ctx.principal().id.clone();
+        super::routes_api::blocking(move || {
+            s.migrate_to_tree(
+                Some(&Ownership::Personal { user }),
+                security_types::unix_now_ms(),
+            )
+        })
+        .await?;
+        Ok(Empty {})
+    }
 }
 
 // ---- planning a line -------------------------------------------------------------------------

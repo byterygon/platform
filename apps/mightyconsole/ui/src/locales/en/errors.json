@@ -29,6 +29,6 @@
     "tls": "TLS failed"
   },
   "remoteCode": "Code <code>{{code}}</code>.",
-  "throughRoute": "Through route <b>{{route}}</b>: {{hop}} failed.",
+  "through": "Through <b>{{name}}</b>: {{hop}} failed.",
   "unreachable": "The server is not reachable."
 }

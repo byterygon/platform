@@ -41,10 +41,10 @@ const LOGIN = { host: "build-host.lan", port: 22, username: "deploy", auth: "pri
 const KEY = { privateKey: "-----BEGIN OPENSSH PRIVATE KEY-----\nkey\n-----END OPENSSH PRIVATE KEY-----\n" };
 
 describe("profile", () => {
-  test("validation asks for the SSH host and an absolute socket; version 1 is the server's to migrate", () => {
+  test("validation asks for an absolute socket; version 1 is the server's to migrate", () => {
     expect(profile.validate(record())).toEqual({});
     const errors = profile.validate(record({}, { sshHostId: "", socketPath: "docker.sock" }));
-    expect(Object.keys(errors).sort()).toEqual(["socketPath", "sshHostId"]);
+    expect(Object.keys(errors).sort()).toEqual(["socketPath"]);
     expect(profile.version).toBe(2);
     expect(profile.serverMigratesFrom).toBe(1);
   });
@@ -52,7 +52,9 @@ describe("profile", () => {
   test("the target is the SSH host's address, IPv6 in brackets", () => {
     resetSshHosts([{ id: "H1", name: "lo", fields: { ...LOGIN, host: "::1", port: 2222 }, owner: { kind: "personal" }, etag: "1", createdAt: "", updatedAt: "", createdBy: "", updatedBy: "", access: "owner", secrets: [], usedBy: [], usedByHidden: 0 }]);
     expect(targetOf(record())).toBe("[::1]:2222");
-    expect(targetOf(record({}, { sshHostId: "gone" }))).toBe("build-host");
+    expect(targetOf(record({}, { sshHostId: "gone" }))).toBe("/var/run/docker.sock");
+    // After the tree the host is the one the profile is reached from.
+    expect(targetOf(record({ line: { from: { kind: "sshHost", id: "H1" }, method: "sshChannel", args: [], env: [], needsConfirmation: false, etag: "1" } }, { sshHostId: undefined }))).toBe("[::1]:2222");
     expect(keyTypeLabel("ecdsa-sha2-nistp256")).toBe("ECDSA-P256");
     expect(hostKeyFile("ssh-ed25519")).toBe("/etc/ssh/ssh_host_ed25519_key.pub");
   });

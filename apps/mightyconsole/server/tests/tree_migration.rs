@@ -2,8 +2,8 @@
 //! connection takes exactly the hops it took before, with the same secrets and trusted keys; a
 //! host reached two ways is copied (`c`, `c-2`) and a Docker profile names its copy; a missing
 //! route is reached from nothing; a confirmed command stays confirmed; an unused map line is
-//! adopted; the old routes and links stay in the backup; a second run changes nothing. It is not
-//! run at start (TSK-213 does that).
+//! adopted; the old routes and links stay in the backup; a second run changes nothing; the start
+//! runs it (TSK-213).
 
 use crate::support::*;
 use mightyconsole_server::core::route::RoutePlan;
@@ -80,6 +80,69 @@ fn secrets_of(hop: &Hop) -> Vec<String> {
 async fn made(tab: &mut Tab, id: u32, procedure: &str, input: Value) -> Value {
     tab.call(id, procedure, input).await;
     tab.result(id).await
+}
+
+#[tokio::test]
+async fn a_start_over_routes_gives_every_connection_its_line() {
+    let t = start().await;
+    let admin = t.browser_as(&admin_id(&t), &[]).await;
+    let mut a = t.tab(&admin).await;
+    let me = json!({ "kind": "personal" });
+    let host = made(
+        &mut a,
+        1,
+        "sshHosts.create",
+        json!({ "name": "b", "owner": me,
+                "fields": { "host": "b.lan", "username": "ops", "auth": "password" },
+                "secrets": { "password": "pw" } }),
+    )
+    .await["id"]
+        .clone();
+    let route = made(
+        &mut a,
+        2,
+        "routes.create",
+        json!({ "name": "r", "owner": me, "hops": [{ "kind": "ssh", "sshHostId": host }] }),
+    )
+    .await["id"]
+        .clone();
+    let profile = made(
+        &mut a,
+        3,
+        "profiles.create",
+        json!({ "tool": "temporal", "name": "t", "owner": me,
+                "fields": { "address": "t.internal:7233", "routeId": route } }),
+    )
+    .await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    drop(a);
+    let dir = t._dir;
+    t.server.shutdown().await.unwrap();
+
+    let options = mightyconsole_server::StartOptions {
+        jq_worker: Some(env!("CARGO_BIN_EXE_mightyconsole-server").into()),
+        ..Default::default()
+    };
+    let server = mightyconsole_server::Server::start_with(config(dir.path(), None), options)
+        .await
+        .expect("starts again");
+    let thing = Thing::Connection {
+        id: profile.clone(),
+    };
+    let path = server.profiles().tree().unwrap().path(&thing).unwrap();
+    let methods: Vec<LineMethod> = path.iter().map(|l| l.method).collect();
+    assert_eq!(methods, [LineMethod::Tcp, LineMethod::SshChannel]);
+    assert_eq!(
+        path[1].from,
+        Some(Parent::SshHost {
+            id: host.as_str().unwrap().into()
+        })
+    );
+    let stored = server.store().profile(&profile).unwrap().unwrap();
+    assert!(stored.fields.get("routeId").is_none());
+    server.shutdown().await.unwrap();
 }
 
 #[tokio::test]

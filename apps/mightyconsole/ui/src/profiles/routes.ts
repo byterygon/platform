@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import type { MightyClient } from "@/app/client";
 import { type OwnerKey, PERSONAL, ownerKey, ownerWire } from "@/app/workspaces/owners";
+import { type LineDraft, changesWay, directDraft, draftOfLine, lineInput } from "./tree";
 import type { EnvInput, HopInput, HopView, ProxyFields, ProxyKind, ProxyView, RouteKind, RouteTestOutput, RouteView } from "@/gen/api";
 
 /** The most hops a route may have (DOC-23 Open question (f)). */
@@ -287,17 +288,19 @@ export interface ProxyDraft {
   password: string;
   caPem: string;
   owner: OwnerKey;
+  /** Its Reached from (DOC-29). */
+  line: LineDraft;
 }
 
 export const DEFAULT_PROXY_PORT: Record<ProxyKind, number> = { httpConnect: 3128, socks5: 1080 };
 
 export function emptyProxyDraft(kind: ProxyKind = "httpConnect"): ProxyDraft {
-  return { name: "", kind, tls: false, host: "", port: "", username: "", password: "", caPem: "", owner: PERSONAL };
+  return { name: "", kind, tls: false, host: "", port: "", username: "", password: "", caPem: "", owner: PERSONAL, line: directDraft() };
 }
 
 export function proxyDraftOf(view: ProxyView): ProxyDraft {
   const f = view.fields;
-  return { name: view.name, kind: f.kind, tls: f.tls, host: f.host, port: String(f.port), username: f.username ?? "", password: "", caPem: f.caPem ?? "", owner: ownerKey(view.owner) };
+  return { name: view.name, kind: f.kind, tls: f.tls, host: f.host, port: String(f.port), username: f.username ?? "", password: "", caPem: f.caPem ?? "", owner: ownerKey(view.owner), line: draftOfLine(view.line) };
 }
 
 export type ProxyErrors = Partial<Record<"name" | "host" | "port" | "username" | "caPem", string>>;
@@ -325,10 +328,20 @@ export function proxyFieldsOf(d: ProxyDraft): ProxyFields {
   };
 }
 
-export async function saveProxy(client: MightyClient, d: ProxyDraft, base?: ProxyView): Promise<ProxyView> {
+/** Whether saving the draft changes the way to what is reached through the proxy (the impact check). */
+export function proxyChangesBelow(d: ProxyDraft, base: ProxyView): boolean {
+  const f = proxyFieldsOf(d);
+  // What the server counts as another way (`update_proxy`).
+  return changesWay(base.line, d.line) || f.kind !== base.fields.kind || f.tls !== base.fields.tls || f.host.toLowerCase() !== base.fields.host.toLowerCase() || f.port !== base.fields.port;
+}
+
+export async function saveProxy(client: MightyClient, d: ProxyDraft, base?: ProxyView, impactSeen?: number): Promise<ProxyView> {
   const fields = proxyFieldsOf(d);
   const password = d.password === "" ? null : d.password;
-  const saved = base ? (await client.proxies.update({ id: base.id, etag: base.etag, name: d.name.trim(), fields, password })).proxy : await client.proxies.create({ name: d.name.trim(), owner: ownerWire(d.owner), fields, password });
+  const line = !base || changesWay(base.line, d.line) ? { line: lineInput(d.line) } : {};
+  const saved = base
+    ? (await client.proxies.update({ id: base.id, etag: base.etag, name: d.name.trim(), fields, password, ...line, ...(impactSeen !== undefined ? { impactSeen } : {}) })).proxy
+    : await client.proxies.create({ name: d.name.trim(), owner: ownerWire(d.owner), fields, password, ...line });
   proxyStore.put(saved);
   return saved;
 }

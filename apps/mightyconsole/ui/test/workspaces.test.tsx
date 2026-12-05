@@ -281,11 +281,11 @@ const openTab = async (name: string) => {
 };
 
 describe("Workspace settings", () => {
-  test("a workspace admin: five tabs, the assignments with names, remove one with the etag", async () => {
+  test("a workspace admin: four tabs, the assignments with names, remove one with the etag", async () => {
     const { client, calls } = fakeClient(VIEW);
     render(<Settings client={client} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
-    expect(tabs()).toEqual(["General", "Access", "Connections", "SSH hosts", "Routes"]);
+    await waitFor(() => tabs().length === 4, "the tabs");
+    expect(tabs()).toEqual(["General", "Access", "Connections", "SSH hosts"]);
     // The name is text (only tenant administrators rename); the description is editable.
     expect(byRole("button", "Rename…")).toBeNull();
     expect(byText("Only tenant administrators rename it.")).not.toBeNull();
@@ -313,7 +313,7 @@ describe("Workspace settings", () => {
   test("Add assignment: a person from the directory, viewer on the whole workspace by default", async () => {
     const { client, calls } = fakeClient(VIEW);
     render(<Settings client={client} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
+    await waitFor(() => tabs().length === 4, "the tabs");
     await openTab("Access");
     await click(byRole("button", "Add assignment"));
     await waitFor(() => document.querySelector('[data-testid="assignment-dialog"]') !== null, "the dialog");
@@ -348,7 +348,7 @@ describe("Workspace settings", () => {
     const tenant = meOf({ permissions: [grant("admin.roles.write"), grant("profiles.manage")], workspaces: [] });
     const { client, calls } = fakeClient({ ...VIEW, admin: false });
     render(<Settings client={client} me={tenant} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
+    await waitFor(() => tabs().length === 4, "the tabs");
     expect(byRole("button", "Rename…")).not.toBeNull();
     await typeText(document.querySelector<HTMLInputElement>('input[aria-label="Type payments"]')!, "payments");
     const del = byRole("button", "Delete workspace") as HTMLButtonElement;
@@ -359,7 +359,7 @@ describe("Workspace settings", () => {
     cleanup();
     const empty = fakeClient({ ...VIEW, admin: false, connections: { profiles: 0, sshHosts: 0, routes: 0 } });
     render(<Settings client={empty.client} me={tenant} profiles={[]} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
+    await waitFor(() => tabs().length === 4, "the tabs");
     await typeText(document.querySelector<HTMLInputElement>('input[aria-label="Type payments"]')!, "payments");
     await click(byRole("button", "Delete workspace"));
     await waitFor(() => empty.calls.some((c) => c.name === "admin.workspaces.delete"), "the delete");
@@ -378,11 +378,11 @@ function Move({ profile, me = meOf(), client, onDuplicatePersonal }: { profile: 
 const target = (key: string) => document.querySelector<HTMLElement>(`[data-move-target="${key}"]`)!;
 
 describe("Move to…", () => {
-  test("personal → a workspace the person runs; its route cannot follow and is replaced first", async () => {
-    const route = (id: string, name: string, owner: NonNullable<ProfileRecord["owner"]>) => ({ id, name, kind: "path", hops: [], owner, confirmed: true, access: "owner", etag: "1", createdAt: "", updatedAt: "", createdBy: "", updatedBy: "", usedBy: [], usedByHidden: 0 });
-    resetRoutes([route("R1", "lab", { kind: "personal" }), route("R2", "via-bastion-pay", { kind: "workspace", id: "W1" })] as never);
+  test("personal → a workspace the person runs; what it is reached from cannot follow and is chosen again", async () => {
+    resetSshHosts([host("H1", "lab-jump", { kind: "personal" }), host("H2", "bastion-pay", { kind: "workspace", id: "W1" })]);
     const { client, calls } = fakeClient();
-    render(<Move client={client} profile={rec("P1", "lab-echo", { kind: "personal" }, { fields: { routeId: "R1" } })} />);
+    const line = { from: { kind: "sshHost" as const, id: "H1" }, method: "sshChannel" as const, args: [], env: [], needsConfirmation: false, etag: "1" };
+    render(<Move client={client} profile={rec("P1", "lab-temporal", { kind: "personal" }, { tool: "temporal", line })} />);
     await waitFor(() => document.querySelector('[data-testid="owner-move"]') !== null, "the dialog");
     expect(target("personal")).toBeNull();
     expect(target("workspace:W2").textContent).toContain("You are not its workspace admin.");
@@ -391,14 +391,14 @@ describe("Move to…", () => {
     const move = byRole("button", "Move to payments") as HTMLButtonElement;
     expect(move.disabled).toBe(true);
     expect(await axeViolations()).toEqual([]);
-    await click(byRole("combobox", "Route after the move"));
-    await waitFor(() => byRole("option", "via-bastion-pay") !== null, "the workspace's routes");
-    expect(byRole("option", "lab")).toBeNull();
-    await click(byRole("option", "via-bastion-pay"));
-    await waitFor(() => !move.disabled, "a route picked");
+    await click(byRole("combobox", "Reached from"));
+    await waitFor(() => byRole("option", /bastion-pay/) !== null, "the workspace's hosts");
+    expect(byRole("option", /lab-jump/)).toBeNull();
+    await click(byRole("option", /bastion-pay/));
+    await waitFor(() => !move.disabled, "a host picked");
     await click(move);
     await waitFor(() => calls.some((c) => c.name === "profiles.move"), "the move");
-    expect(calls.find((c) => c.name === "profiles.move")!.input).toEqual({ id: "P1", owner: { kind: "workspace", id: "W1" }, routeId: "R2" });
+    expect(calls.find((c) => c.name === "profiles.move")!.input).toEqual({ id: "P1", owner: { kind: "workspace", id: "W1" }, line: { from: { kind: "sshHost", id: "H2" }, method: "sshChannel", program: null, args: null, env: null, cwd: null, command: null } });
   });
 
   test("a workspace's connection never goes back to Personal: Duplicate as personal instead", async () => {
@@ -436,30 +436,8 @@ describe("Settings → SSH hosts", () => {
   });
 });
 
-describe("moving SSH hosts and routes (TSK-198)", () => {
+describe("moving SSH hosts (TSK-198)", () => {
   const wrap = (child: React.ReactNode, me = meOf()) => <AccessProvider value={{ me, admins: null, openMyAccess: () => undefined }}>{child}</AccessProvider>;
-
-  test("a personal route into a workspace the person runs: each hop the workspace does not own is replaced, its commands confirmed again", async () => {
-    resetSshHosts([host("H1", "lab-jump", { kind: "personal" }), host("H2", "bastion-pay", { kind: "workspace", id: "W1" })]);
-    const hop = (over: object) => ({ kind: "ssh", label: "lab-jump", linkId: Math.random().toString(), args: [], env: [], needsConfirmation: false, ...over });
-    const route = { id: "R1", name: "to-prod", kind: "path", hops: [hop({ sshHostId: "H1" }), hop({ kind: "command", label: "kubectl", command: "kubectl port-forward" })], owner: { kind: "personal" }, confirmed: true, access: "owner", etag: "1", createdAt: "", updatedAt: "", createdBy: "", updatedBy: "", usedBy: [], usedByHidden: 0 };
-    resetRoutes([route] as never);
-    const { client, calls } = fakeClient();
-    render(wrap(<OwnerMoveDialog open onOpenChange={() => undefined} client={client} route={route as never} />));
-    await waitFor(() => document.querySelector('[data-testid="owner-move"]') !== null, "the dialog");
-    expect(byText("Move to-prod")).not.toBeNull();
-    expect(byText("Its commands are confirmed again")).not.toBeNull();
-    const move = byRole("button", "Move to payments") as HTMLButtonElement;
-    expect(move.disabled).toBe(true);
-    await click(byRole("combobox", "SSH host instead of lab-jump"));
-    await waitFor(() => byRole("option", "bastion-pay") !== null, "the workspace's hosts");
-    expect(byRole("option", "lab-jump")).toBeNull();
-    await click(byRole("option", "bastion-pay"));
-    await waitFor(() => !move.disabled, "a host picked");
-    await click(move);
-    await waitFor(() => calls.some((c) => c.name === "routes.move"), "the move");
-    expect(calls.find((c) => c.name === "routes.move")!.input).toEqual({ id: "R1", owner: { kind: "workspace", id: "W1" }, replacements: { H1: "H2" } });
-  });
 
   test("a host something uses stays where it is; Move… is offered only where it can go", async () => {
     const used = { ...host("H1", "lab-jump", { kind: "personal" }), usedBy: [{ id: "P1", name: "lab-docker", tool: "docker" }] };
@@ -480,16 +458,16 @@ describe("moving SSH hosts and routes (TSK-198)", () => {
     expect(calls.find((c) => c.name === "sshHosts.move")!.input).toEqual({ id: "H2", owner: { kind: "workspace", id: "W1" } });
   });
 
-  test("the Connections tab adds an SSH host or a route, owned by the workspace", async () => {
+  test("the Connections tab adds an SSH host, owned by the workspace", async () => {
     resetSshHosts([]);
     resetRoutes([]);
     const { client } = fakeClient(VIEW);
     render(<Settings client={client} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
+    await waitFor(() => tabs().length === 4, "the tabs");
     await openTab("Connections");
     await click(byRole("button", /^Add/));
     await waitFor(() => byRole("menuitem", "SSH host…") !== null, "the Add menu");
-    expect(byRole("menuitem", "Route…")).not.toBeNull();
+    expect(byRole("menuitem", "Route…")).toBeNull();
     expect(document.querySelector('[data-testid="owner-choice"]')).toBeNull();
     await click(byRole("menuitem", "SSH host…"));
     const radio = () => document.querySelector('[data-testid="owner-choice"] [data-owner-option="workspace:W1"] [role=radio]');
@@ -502,15 +480,15 @@ describe("in Vietnamese and in the pseudo-language", () => {
     await useLanguage("vi");
     const { client } = fakeClient(VIEW);
     render(<Settings client={client} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
-    expect(tabs()).toEqual(["Chung", "Quyền truy cập", "Kết nối", "Máy SSH", "Các route"]);
+    await waitFor(() => tabs().length === 4, "the tabs");
+    expect(tabs()).toEqual(["Chung", "Quyền truy cập", "Kết nối", "Máy SSH"]);
   });
 
   test("Workspace settings have no text outside a message", async () => {
     await useLanguage("pseudo");
     const { client } = fakeClient(VIEW);
     render(<Settings client={client} />);
-    await waitFor(() => tabs().length === 5, "the tabs");
+    await waitFor(() => tabs().length === 4, "the tabs");
     const dialog = document.querySelector<HTMLElement>('[data-testid="workspace-settings"]')!;
     expect(leftovers(dialog, [...DATA, "payments", "Payment", "streams.", "Bob", "Nguyen", "Close"])).toEqual([]);
   });

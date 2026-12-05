@@ -1233,6 +1233,11 @@ export function createFakeServices(storage: AppStorage = new MemoryStorage(), op
     },
     secrets: secretsApi,
     sshHosts: sshHostsApi,
+    lines: {
+      adopt: async () => ({}),
+      impact: async () => ({ affected: [], hidden: 0, total: 0 }),
+      confirm: async () => ({}),
+    },
     routes: routesApi,
     proxies: proxiesApi,
     links: linksApi,

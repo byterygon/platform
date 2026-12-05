@@ -2,8 +2,9 @@
 // connection form; delete; export with "Include secrets" off by default; import with a choice per
 // conflicting profile (Replace, Keep both, Skip); the confirmation for closing a busy tab.
 import { useTranslation } from "react-i18next";
-import { ConnectThrough } from "../routes/ConnectThrough";
-import { addressOf, sshHostById } from "@/profiles/ssh-hosts";
+import { draftRefusal, ReachedFrom } from "../network/ReachedFrom";
+import { useHopTree, useHostAccess } from "../network/useHopTree";
+import { type LineDraft, changesWay, draftOfLine, directDraft } from "@/profiles/tree";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { ServicesContext } from "@/app/client";
 import { useSheetGuard } from "@/app/leave-guard";
@@ -69,7 +70,7 @@ export interface ProfileSheetProps {
   recordState?: RecordState;
   /** Saves the form's record (its `secrets`: what was typed), removing the stored secrets named
    * in `remove`; `owner` is a new profile's owner. */
-  onSave: (record: ProfileRecord, options: { remove: string[]; owner: OwnerKey }) => Promise<void>;
+  onSave: (record: ProfileRecord, options: { remove: string[]; owner: OwnerKey; line: LineDraft }) => Promise<void>;
   /** A new profile's name, filled in (a link's missing profile). */
   name?: string;
   /** The signed-in person's id, so "Set by you" can be said. */
@@ -88,6 +89,14 @@ function withoutOwnerLinks(fields: Record<string, unknown>): Record<string, unkn
   return rest;
 }
 
+/** A stored record's fields as the tree reads them: no route, and a Docker socket where a record still says SSH. */
+function treeFields(tool: string, fields: Record<string, unknown>): Record<string, unknown> {
+  const { routeId: _route, ...rest } = structuredClone(fields);
+  if (tool !== "docker" || (rest["transport"] ?? "ssh") !== "ssh") return rest;
+  const { sshHostId: _host, ...docker } = rest;
+  return { ...docker, transport: "socket" };
+}
+
 /** The result of "Test connection". */
 type TestState = { status: "idle" } | { status: "running" } | { status: "ok" } | { status: "failed"; error: DescribedError };
 
@@ -100,8 +109,8 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
   const client = services?.client;
   const fresh = () => {
     const defaults = tool.profile.defaults();
-    if (!base) return { name, color: "", fields: defaults.fields, secrets: {} as Record<string, unknown>, extras: defaults.extras };
-    return { name: mode === "edit" ? base.name : t(($) => $.profile.copyName, { name: base.name }), color: base.color ?? "", fields: mode === "add" ? withoutOwnerLinks(base.fields) : structuredClone(base.fields), secrets: {} as Record<string, unknown>, extras: structuredClone(base.extras) };
+    if (!base) return { name, color: "", fields: defaults.fields, secrets: {} as Record<string, unknown>, extras: defaults.extras, line: directDraft() };
+    return { name: mode === "edit" ? base.name : t(($) => $.profile.copyName, { name: base.name }), color: base.color ?? "", fields: mode === "add" ? withoutOwnerLinks(base.fields) : treeFields(tool.id, base.fields), secrets: {} as Record<string, unknown>, extras: structuredClone(base.extras), line: mode === "add" ? directDraft() : draftOfLine(base.line) };
   };
   const [draft, setDraft] = useState(fresh);
   const releaseGuard = useSheetGuard(open, draft);
@@ -126,11 +135,18 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
   const readOnly = recordState?.kind === "newer";
   // The secrets the server holds (never their values), less those the person removes.
   const stored = useMemo(() => new Set(base && mode !== "add" ? (base.storedSecrets ?? []).filter((k) => !removed.has(k)) : []), [base, mode, removed]);
+  const tree = useHopTree();
+  const hostAccess = useHostAccess();
+  const lineOwner = mode === "add" ? owner : ownerKey(base?.owner);
+  const kind = { kind: "connection" as const, tool: tool.id, fields: draft.fields };
+  const refused = draftRefusal(kind, draft.line) !== null;
+  // Another way takes the connection's secrets with it, unless they are typed again (DOC-29).
+  const moved = base !== undefined && mode === "edit" && changesWay(base.line, draft.line);
   // A changed target takes the secrets sent to it unless they are entered again (DOC-25 §3.4.8): said before the save.
   const typedKeys = useMemo(() => new Set(Object.entries(draft.secrets).filter(([, v]) => typeof v === "string" && v !== "").map(([k]) => k)), [draft.secrets]);
   const lost = useMemo(
-    () => new Set(base && mode === "edit" ? secretsLostByTarget(tool.id, base.fields, draft.fields, stored, typedKeys) : []),
-    [base, mode, tool.id, draft.fields, stored, typedKeys],
+    () => new Set(moved ? [...stored].filter((k) => !typedKeys.has(k)) : base && mode === "edit" ? secretsLostByTarget(tool.id, base.fields, draft.fields, stored, typedKeys) : []),
+    [base, mode, moved, tool.id, draft.fields, stored, typedKeys],
   );
   const { keys: shownKeys, shown } = useShownSecrets();
   const secretsState = useSecretsState({
@@ -160,6 +176,7 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
       secrets: typed,
       extras: draft.extras,
       storedSecrets: [...stored],
+      ...(draft.line.from ? { line: { from: draft.line.from, method: draft.line.method, args: [], env: [], needsConfirmation: false, etag: "" } } : {}),
       ...(base?.etag && mode === "edit" ? { etag: base.etag } : {}),
     };
   };
@@ -173,7 +190,7 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
     if (Object.keys(next).length > 0) return;
     setSaving(true);
     try {
-      await onSave(record, { remove: [...removed], owner });
+      await onSave(record, { remove: [...removed], owner, line: draft.line });
       releaseGuard();
     } finally {
       setSaving(false);
@@ -188,7 +205,7 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
     if (Object.keys(next).length > 0) return;
     setTest({ status: "running" });
     try {
-      await testProfile(client, record, base && mode !== "add" ? base.id : undefined);
+      await testProfile(client, record, base && mode !== "add" ? base.id : undefined, mode === "add" || changesWay(base?.line, draft.line) ? draft.line : undefined);
       setTest({ status: "ok" });
     } catch (e) {
       const error = describeError(e);
@@ -262,30 +279,24 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
               disabled={readOnly}
               {...(mode === "edit" && base ? { profileId: base.id } : {})}
               {...(services ? { client: services.client } : {})}
-              owner={mode === "add" ? owner : ownerKey(base?.owner)}
+              owner={lineOwner}
+              reachedFrom={draft.line.from}
               draft={build}
               onFields={(patch) => setDraft((d) => ({ ...d, fields: { ...d.fields, ...patch } }))}
               onSecrets={(patch) => setDraft((d) => ({ ...d, secrets: { ...d.secrets, ...patch } }))}
             />
             </SecretsProvider>
-            {services?.client ? (
-              <ConnectThrough
-                client={services.client}
-                tool={tool.id}
-                fields={draft.fields}
-                owner={mode === "add" ? owner : ownerKey(base?.owner)}
-                disabled={readOnly}
-                target={sshTargetOf(draft.fields)}
-                onChange={(routeId) =>
-                  setDraft((d) => {
-                    const fields = { ...d.fields };
-                    if (routeId) fields["routeId"] = routeId;
-                    else delete fields["routeId"];
-                    return { ...d, fields };
-                  })
-                }
-              />
-            ) : null}
+            <ReachedFrom
+              tree={tree}
+              owner={lineOwner}
+              name={draft.name.trim() || tool.label}
+              kind={kind}
+              draft={draft.line}
+              stored={base?.line?.env}
+              hostAccess={hostAccess}
+              disabled={readOnly}
+              onChange={(line) => setDraft((d) => ({ ...d, line }))}
+            />
             {lost.size > 0 ? (
               <Alert intent="warning" data-testid="secrets-lost">
                 <AlertTitle>{t(($) => $.profile.lostTitle, { keys: [...lost].join(", ") })}</AlertTitle>
@@ -311,7 +322,7 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
                 </ul>
               </Field>
             ) : null}
-            {mode === "add" ? <OwnerChoice what="connection" owners={owners.includes(owner) ? owners : [owner, ...owners]} value={owner} onChange={setOwner} disabled={readOnly} describe={(o) => (o === SHARED && audience !== null ? audienceText(audience) : undefined)} /> : null}
+            {mode === "add" ? <OwnerChoice what="connection" owners={owners.includes(owner) ? owners : [owner, ...owners]} value={owner} onChange={(o) => { setOwner(o); setDraft((d) => ({ ...d, line: directDraft() })); }} disabled={readOnly} describe={(o) => (o === SHARED && audience !== null ? audienceText(audience) : undefined)} /> : null}
             {test.status === "ok" ? (
               <Alert intent="success">
                 <AlertTitle>{t(($) => $.profile.test.worksTitle)}</AlertTitle>
@@ -340,12 +351,12 @@ export function ProfileSheet({ open, onOpenChange, tool, base, mode, takenNames,
         />
         <SheetFooter>
           {client ? (
-            <Button appearance="secondary" className="me-auto" loading={test.status === "running"} disabled={readOnly} onClick={() => void runTest()}>
+            <Button appearance="secondary" className="me-auto" loading={test.status === "running"} disabled={readOnly || refused} onClick={() => void runTest()}>
               <Icon icon={PlugConnected} /> {t(($) => $.profile.test.button)}
             </Button>
           ) : null}
           <Button appearance="secondary" onClick={() => onOpenChange(false)}>{t(($) => $.action.cancel, { ns: "common" })}</Button>
-          <Button appearance="primary" loading={saving} disabled={readOnly} onClick={() => void save()}>
+          <Button appearance="primary" loading={saving} disabled={readOnly || refused} onClick={() => void save()}>
             {t(($) => $.profile.save)}
           </Button>
         </SheetFooter>
@@ -603,9 +614,3 @@ export function ImportDialog({ open, onOpenChange, plan: makePlan, onImport, too
   );
 }
 
-/** Docker over SSH: the SSH host's address is what a route reaches. */
-function sshTargetOf(fields: Record<string, unknown>): string | undefined {
-  if (fields["transport"] === "socket" || fields["transport"] === "tcp") return undefined;
-  const host = typeof fields["sshHostId"] === "string" ? sshHostById(fields["sshHostId"]) : undefined;
-  return host ? addressOf(host.fields) : undefined;
-}

@@ -27,31 +27,15 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { keyTypeLabel } from "@/app/dialogs/HostKeyDialog";
-import { HostEditor } from "@/app/ssh-hosts/HostEditor";
-import { Add, ChevronDown, Edit, Globe, HardDrive, LockClosed } from "@/lib/icons";
-import { AUTH_LABELS, addressOf, authOf, sshHostById, usedByText, useSshHosts } from "@/profiles/ssh-hosts";
+import { ChevronDown, Globe, HardDrive } from "@/lib/icons";
+import { useSshHosts } from "@/profiles/ssh-hosts";
 import type { ConnectionFormProps } from "../types";
-import { DEFAULT_SOCKET, DEFAULT_TCP_PORT, DEFAULT_TLS_PORT, type DockerTransport, TRANSPORTS, TRANSPORT_LABELS, USUAL_SOCKETS, acceptanceOf, hostIdOf, tlsOf, transportFields, transportOf, unencryptedAccepted, withTransport } from "./profile";
+import { DEFAULT_SOCKET, DEFAULT_TCP_PORT, DEFAULT_TLS_PORT, type DockerTransport, TRANSPORTS, TRANSPORT_LABELS, USUAL_SOCKETS, acceptanceOf, tlsOf, transportFields, transportOf, unencryptedAccepted, withTransport } from "./profile";
 import { HintLabel } from "@/app/form-parts";
-import { useAccess } from "@/app/access-ui";
-import { notForOwner, ownerKey, ownerLabel, workspaceNames } from "@/app/workspaces/owners";
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const TRANSPORT_ICONS = { ssh: LockClosed, socket: HardDrive, tcp: Globe } as const;
-
-function Item({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <DescriptionListItem>
-      <DescriptionListTerm>{term}</DescriptionListTerm>
-      <DescriptionListDetails>{children}</DescriptionListDetails>
-    </DescriptionListItem>
-  );
-}
-
-/** The picker's item that opens the host editor. */
-const NEW_HOST = "__new__";
+const TRANSPORT_ICONS = { socket: HardDrive, tcp: Globe } as const;
 
 export function ConnectionForm(props: ConnectionFormProps) {
   const { fields, onFields, disabled } = props;
@@ -77,125 +61,23 @@ export function ConnectionForm(props: ConnectionFormProps) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        <FieldDescription>Over SSH is a socket reached from an SSH host.</FieldDescription>
       </Field>
-      {transport === "ssh" ? <SshFields {...props} /> : transport === "socket" ? <SocketFields {...props} /> : <TcpFields {...props} />}
+      {transport === "socket" ? <SocketFields {...props} /> : <TcpFields {...props} />}
     </>
   );
 }
 
-function SshFields({ fields, errors, onFields, disabled, client, profileId, owner }: ConnectionFormProps) {
-  const all = useSshHosts();
-  const names = workspaceNames(useAccess().me);
-  // A profile names its own owner's hosts only (DOC-27 §3.4); the others stay listed, greyed, with the reason.
-  const hosts = owner === undefined ? all : all.filter((h) => ownerKey(h.owner) === owner);
-  const otherHosts = owner === undefined ? [] : all.filter((h) => ownerKey(h.owner) !== owner);
-  const hostId = hostIdOf(fields);
-  const host = sshHostById(hostId);
-  const [editor, setEditor] = useState<"new" | "edit" | null>(null);
-  const others = host ? host.usedBy.filter((u) => u.id !== profileId) : [];
-  return (
-    <>
-      <Field invalid={errors["sshHostId"] !== undefined}>
-        <HintLabel hint="Address, user, key and host key live in Settings → SSH hosts, not here.">SSH host</HintLabel>
-        <Select<string>
-          aria-label="SSH host"
-          value={hostId === "" ? null : hostId}
-          placeholder={hosts.length === 0 ? "No SSH host yet: add one" : "Choose the SSH host"}
-          onValueChange={(v) => {
-            if (v === NEW_HOST) setEditor("new");
-            else if (typeof v === "string") onFields({ sshHostId: v });
-          }}
-          disabled={disabled}
-        >
-          {hosts.map((h) => (
-            <SelectItem key={h.id} value={h.id}>
-              <span className="flex min-w-0 items-center gap-inline-sm">
-                <b>{h.name}</b>
-                <span className="font-mono text-fg-muted">{addressOf(h.fields)}</span>
-                <span className="ms-auto text-caption-1 text-fg-muted">{usedByText(h)}</span>
-              </span>
-            </SelectItem>
-          ))}
-          {owner !== undefined ? otherHosts.map((h) => (
-            <SelectItem key={h.id} value={h.id} disabled title={notForOwner(owner, ownerKey(h.owner), names) ?? undefined}>
-              <span className="flex min-w-0 items-center gap-inline-sm">
-                <b>{h.name}</b>
-                <span className="ms-auto text-caption-1">{ownerLabel(ownerKey(h.owner), names)}</span>
-              </span>
-            </SelectItem>
-          )) : null}
-          {client ? (
-            <SelectItem value={NEW_HOST}>
-              <span className="flex items-center gap-inline-sm">
-                <Icon icon={Add} /> New SSH host…
-              </span>
-            </SelectItem>
-          ) : null}
-        </Select>
-        <FieldDescription>Saved in Settings → SSH hosts.</FieldDescription>
-        {errors["sshHostId"] ? <FieldError match>{errors["sshHostId"]}</FieldError> : null}
-      </Field>
-      {host ? (
-        <div className="rounded-md border border-border-subtle bg-layer-alt px-inset-md py-inset-sm">
-          <DescriptionList layout="aligned" aria-label="The SSH host">
-            <Item term="Address">
-              <span className="font-mono">{addressOf(host.fields)}</span>
-            </Item>
-            <Item term="User">
-              <span className="font-mono">{host.fields.username}</span>
-            </Item>
-            <Item term="Authentication">{AUTH_LABELS[authOf(host.fields)]}</Item>
-            <Item term="Host key">{host.fields.hostKey ? <Code className="break-all">{keyTypeLabel(host.fields.hostKey.algorithm)} · {host.fields.hostKey.fingerprintSha256}</Code> : "Not trusted yet: the first connection shows its fingerprint."}</Item>
-            <Item term="Also used by">{others.length + host.usedByHidden === 0 ? "Nothing else" : [...others.map((u) => u.name), ...(host.usedByHidden > 0 ? [`${host.usedByHidden} more`] : [])].join(", ")}</Item>
-          </DescriptionList>
-        </div>
-      ) : hostId !== "" ? (
-        <p className="text-body-1 text-fg-muted">This host is not one you can see: choose another.</p>
-      ) : null}
-      {client ? (
-        <div className="flex gap-inline-sm">
-          {host && (host.access === "owner" || host.access === "edit") ? (
-            <Button appearance="secondary" size="small" onClick={() => setEditor("edit")} disabled={disabled}>
-              <Icon icon={Edit} /> Edit host…
-            </Button>
-          ) : null}
-          <Button appearance="secondary" size="small" onClick={() => setEditor("new")} disabled={disabled}>
-            <Icon icon={Add} /> New SSH host…
-          </Button>
-        </div>
-      ) : null}
-      {host ? <p className="text-caption-1 text-fg-muted">A change to the host applies to every Docker host using it.</p> : null}
-      <Field invalid={errors["socketPath"] !== undefined}>
-        <HintLabel hint="The host's sshd must forward Unix sockets.">Docker socket on the host</HintLabel>
-        <Input value={str(fields["socketPath"])} onValueChange={(v) => onFields({ socketPath: v })} placeholder={DEFAULT_SOCKET} disabled={disabled} autoComplete="off" spellCheck={false} />
-        <FieldDescription>
-          Rootless Docker: <Code>/run/user/&lt;uid&gt;/docker.sock</Code>
-        </FieldDescription>
-        {errors["socketPath"] ? <FieldError match>{errors["socketPath"]}</FieldError> : null}
-      </Field>
-      {client && editor ? (
-        <HostEditor
-          open
-          onOpenChange={(open) => {
-            if (!open) setEditor(null);
-          }}
-          client={client}
-          host={editor === "edit" ? host : undefined}
-          {...(owner !== undefined ? { ownerByDefault: owner } : {})}
-          onSaved={(saved) => onFields({ sshHostId: saved.host.id })}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function SocketFields({ fields, errors, onFields, disabled }: ConnectionFormProps) {
+function SocketFields({ fields, errors, onFields, disabled, reachedFrom }: ConnectionFormProps) {
+  const host = useSshHosts().find((h) => reachedFrom?.kind === "sshHost" && h.id === reachedFrom.id);
+  const local = reachedFrom?.kind !== "sshHost";
   return (
     <>
       <Field invalid={errors["socketPath"] !== undefined}>
-        <HintLabel hint="~ is the home of the user running mightyconsole-server, in this field only.">Socket</HintLabel>
+        <HintLabel hint="~ is the home of the user running mightyconsole-server, in this field only. A host's sshd must forward Unix sockets.">Socket path</HintLabel>
         <div className="flex gap-inline-sm">
           <Input className="min-w-0 flex-1 font-mono" value={str(fields["socketPath"])} onValueChange={(v) => onFields({ socketPath: v })} placeholder={DEFAULT_SOCKET} disabled={disabled} autoComplete="off" spellCheck={false} required />
+          {local ? (
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button appearance="secondary" disabled={disabled} />}>
               Usual places <Icon icon={ChevronDown} />
@@ -214,17 +96,19 @@ function SocketFields({ fields, errors, onFields, disabled }: ConnectionFormProp
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : null}
         </div>
-        <FieldDescription>A Unix socket, or on Windows a named pipe.</FieldDescription>
+        <FieldDescription>{local ? "A Unix socket or named pipe on this server's machine." : `On ${host?.name ?? "the SSH host"}.`}</FieldDescription>
         {errors["socketPath"] ? <FieldError match>{errors["socketPath"]}</FieldError> : null}
       </Field>
+      {local ? (
       <Alert intent="warning">
         <AlertTitle>Whoever can open this page is root on the server's machine.</AlertTitle>
         <AlertDescription>
           Docker's socket gives full control of the machine that runs Mightyconsole. Saving a profile like this needs the <Code>profiles.hostAccess</Code> permission (administrators by default).
         </AlertDescription>
       </Alert>
-      <p className="text-caption-1 text-fg-muted">The socket is on the machine that runs Mightyconsole, so there is no route to go through.</p>
+      ) : null}
     </>
   );
 }
