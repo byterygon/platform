@@ -106,4 +106,15 @@
     "Selected on the map": "Đang chọn trên bản đồ", "Sends to": "Chuyển tới", "{n} pods of Deployment {d}, all ready": "{n} pod của Deployment {d}, đều sẵn sàng", "Runs on": "Chạy trên",
     "Click a node to see its links, double-click or Enter to open it. Arrow keys follow the edges.": "Bấm một nút để xem các liên kết của nó, bấm đúp hoặc Enter để mở. Phím mũi tên đi theo các cạnh.",
     "Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes": "Dựng trong trình duyệt từ các danh sách tab này đang theo dõi: Ingress, Service, EndpointSlice, pod và node",
+    // Kubeconfig in Monaco, a saved kubeconfig, Top (OQ 86-88)
+    "Edit {p}": "Sửa {p}", "Upload file…": "Tải tệp lên…", "Show credentials": "Hiện thông tin đăng nhập", "Valid · 3 contexts": "Hợp lệ · 3 context", "Hidden in the editor; Show credentials to see it": "Ẩn trong editor; bấm Hiện thông tin đăng nhập để xem",
+    "Paste, type or upload a file, then edit it here. Checked on the server as you type, without connecting (k8s.kubeconfig.inspect).": "Dán, gõ hoặc tải tệp lên rồi sửa ngay tại đây. Server kiểm tra trong lúc bạn gõ, không kết nối (k8s.kubeconfig.inspect).",
+    "Set": "Đã đặt", "3 contexts · saved on 4 Dec by {u}": "3 context · lưu ngày 4/12 bởi {u}", "Replace…": "Thay…", "Remove": "Gỡ",
+    "Write-only: the server never sends it back (DOC-25 §3.4). Replace opens an empty editor, where you paste or upload the new one.": "Chỉ ghi: server không bao giờ gửi lại (DOC-25 §3.4). Thay sẽ mở editor trống để dán hoặc tải lên kubeconfig mới.",
+    "Top": "Top", "Top · k3s-lab": "Top · k3s-lab", "usage now, refreshed every 15 s, no history": "mức dùng hiện tại, làm mới mỗi 15 giây, không lưu lịch sử", "Pause": "Tạm dừng",
+    "CPU": "CPU", "Memory": "Bộ nhớ", "of {n} cores": "trên {n} lõi", "of {n}": "trên {n}", "Near a limit": "Gần giới hạn", "pod over 90%": "pod trên 90%", "{p}: memory {n}% of its limit": "{p}: bộ nhớ {n}% giới hạn",
+    "CPU of allocatable": "CPU so với allocatable", "Memory of allocatable": "Bộ nhớ so với allocatable", "CPU of limit": "CPU so với limit", "Memory of limit": "Bộ nhớ so với limit", "no limit": "không có limit",
+    "Completed pods have no usage and are left out": "Pod đã xong không có mức dùng nên không hiện", "No sample: the container is restarting ({s})": "Chưa có số đo: container đang khởi động lại ({s})",
+    "Sampled at {a} · next in {n} s": "Đo lúc {a} · lần sau sau {n} giây", "The Metrics API did not answer": "Metrics API không trả lời", "Open metrics-server": "Mở metrics-server",
+    "metrics.k8s.io/v1beta1 is registered, but its service kube-system/metrics-server has no ready endpoints (503 Service Unavailable). Top reads CPU and memory from metrics-server; k3s ships it.": "metrics.k8s.io/v1beta1 đã đăng ký nhưng service kube-system/metrics-server không có endpoint sẵn sàng (503 Service Unavailable). Top đọc CPU và bộ nhớ từ metrics-server; k3s có sẵn nó.",
   };

@@ -13,8 +13,9 @@
       return `${m[1]}<span class="k">${m[2]}</span>:${m[3]}${val}`;
     });
   }
-  const monaco = (lines, { cur = -1, cls = {}, tag = "", extra = "" } = {}) =>
-    `<div class="mon"><div class="mon-g">${lines.map((_, i) => `<span>${i + 1}</span>`).join("")}</div><div class="mon-c">${lines.map((l, i) => `<div class="mon-l${i === cur ? " cur" : ""}${cls[i] ? " " + cls[i] : ""}">${l || " "}</div>`).join("")}</div>${tag ? `<span class="mon-tag">${tag}</span>` : ""}${extra}</div>`;
+  // nums: the gutter's line numbers when folded regions hide lines (Monaco keeps the original numbers).
+  const monaco = (lines, { cur = -1, cls = {}, tag = "", extra = "", nums } = {}) =>
+    `<div class="mon"><div class="mon-g">${(nums ?? lines.map((_, i) => i + 1)).map((n) => `<span>${n}</span>`).join("")}</div><div class="mon-c">${lines.map((l, i) => `<div class="mon-l${i === cur ? " cur" : ""}${cls[i] ? " " + cls[i] : ""}">${l || " "}</div>`).join("")}</div>${tag ? `<span class="mon-tag">${tag}</span>` : ""}${extra}</div>`;
 
   // ---------- Resource list (§8.3): the server's printer columns through the Table API, live through the watch ----------
   const LISTS = {
@@ -125,7 +126,7 @@
   }
   function overviewNode() {
     return `<div class="ov">
-      <div><h4>Node</h4><dl class="kv"><dt>${t("Roles")}</dt><dd>${tags(["control-plane", "master"])}</dd><dt>${t("Scheduling")}</dt><dd>${t("Schedulable")}</dd><dt>${t("Taints")}</dt><dd>${tags(["dedicated=lab:PreferNoSchedule"])}</dd><dt>${t("Addresses")}</dt><dd><span class="mono">172.20.0.2</span> <span class="muted">InternalIP</span> · <span class="mono">k3s-server</span> <span class="muted">Hostname</span></dd><dt>Pod CIDR</dt><dd class="mono">10.42.0.0/24</dd><dt>${t("Pods")}</dt><dd>${lnk(t("{n} pods", { n: 9 }))} <span class="muted">${t("of {m} allowed", { m: 110 })}</span></dd></dl></div>
+      <div><h4>Node</h4><dl class="kv"><dt>${t("Roles")}</dt><dd>${tags(["control-plane", "master"])}</dd><dt>${t("Scheduling")}</dt><dd>${t("Schedulable")}</dd><dt>${t("Taints")}</dt><dd>${tags(["dedicated=lab:PreferNoSchedule"])}</dd><dt>${t("Addresses")}</dt><dd><span class="mono">172.20.0.2</span> <span class="muted">InternalIP</span> · <span class="mono">k3s-server</span> <span class="muted">Hostname</span></dd><dt>Pod CIDR</dt><dd class="mono">10.42.0.0/24</dd><dt>${t("Pods")}</dt><dd>${lnk(t("{n} pods", { n: 14 }))} <span class="muted">${t("of {m} allowed", { m: 110 })}</span></dd></dl></div>
       <div><h4>${t("System")}</h4><dl class="kv"><dt>Kubelet</dt><dd class="mono">v1.31.4+k3s1</dd><dt>${t("OS")}</dt><dd>Ubuntu 24.04.1 LTS · <span class="mono">linux/arm64</span></dd><dt>${t("Kernel")}</dt><dd class="mono">6.8.0-49-generic</dd><dt>${t("Container runtime")}</dt><dd class="mono">containerd://1.7.23-k3s2</dd><dt>UID</dt><dd class="mono">a7d3f2c1-6e48-4b0a-9c25-08f1e3b7d946</dd><dt>${t("Created")}</dt><dd>${t("{a} ago", { a: "3h20m" })}</dd></dl></div>
       <div><h4>${t("Capacity")}</h4>${tbl(t("Capacity"), [t("Resource"), t("Capacity"), t("Allocatable")], [["cpu", "4", "4"], ["memory", "7.75 GiB", "7.75 GiB"], ["ephemeral-storage", "61.2 GiB", "59.5 GiB"], ["pods", "110", "110"], ["hugepages-2Mi", "0", "0"]].map((r) => [r[0], `<span class="mono">${r[1]}</span>`, `<span class="mono">${r[2]}</span>`]))}</div>
       <div><h4>${t("Conditions")}</h4>${condTable([["Ready", "True", "KubeletReady", "3h20m"], ["MemoryPressure", "False", "KubeletHasSufficientMemory", "3h20m", "ok"], ["DiskPressure", "False", "KubeletHasNoDiskPressure", "3h20m", "ok"], ["PIDPressure", "False", "KubeletHasSufficientPID", "3h20m", "ok"]])}</div>
@@ -145,7 +146,7 @@
       box("svc-web", 196, 95, W, H, "link", "Service", "web", "ClusterIP · 80→8080", "ok", { sel: true }),
       box("svc-api", 196, 171, W, H, "link", "Service", "report-api", t("no endpoints"), "warn", { dim: true }),
       box("svc-db", 196, 241, W, H, "link", "Service", "db", t("headless · 5432"), "ok", { dim: true }),
-      box("node", NX, 276, 132, H, "server", "Node", "k3s-server", "Ready · 9 pods", "ok", { dim: true }),
+      box("node", NX, 276, 132, H, "server", "Node", "k3s-server", "Ready · 14 pods", "ok", { dim: true }),
     ];
     let gboxes = "";
     const pods = [];
@@ -404,6 +405,29 @@ spec:
     const title = kind === "rbac" ? head(t("Secrets"), "", `<span class="mono">v1 · secrets</span> · ${t("namespace")} <b>kube-system</b> · ${CTX}`, "") : "";
     return `<div class="pg">${title}<div class="pg-region"${title ? "" : ' style="border-top: 0"'}>${body}</div></div>`;
   }
+  // ---------- Top (OQ 88): kubectl top for the cluster, from metrics.k8s.io, polled; usage now, no history ----------
+  const meter = (pct, label) => { const tone = pct >= 90 ? "bad" : pct >= 75 ? "warn" : "ok"; return `<span class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${at(label)}"><span class="bar"><span class="fill ${tone}" style="width: ${Math.min(pct, 100)}%"></span></span><span class="pct${tone === "ok" ? "" : " ph-" + tone}">${pct}%</span></span>`; };
+  function topPage(kind = "on") {
+    const title = `${t("Top")} ${kind === "on" ? liveTag() : ""}`;
+    const sub = `<span class="mono">metrics.k8s.io/v1beta1</span> · ${t("usage now, refreshed every 15 s, no history")} · ${t("all namespaces")} · ${CTX}`;
+    const acts = `${kind === "on" ? `<button class="b subtle">${ic("pause")}${t("Pause")}</button>` : ""}<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`;
+    if (kind === "none") {
+      return `<div class="pg">${head(t("Top"), "", sub, acts)}<div class="pg-region"><div class="empty-state">${ic("plug-disconnected", "es-ic")}<h2 class="pg-title" style="font-size: var(--by-text-subtitle-2-size)">${t("The Metrics API did not answer")}</h2><p class="pg-sub" style="white-space: normal; max-width: 600px; text-align: center">${t("metrics.k8s.io/v1beta1 is registered, but its service kube-system/metrics-server has no ready endpoints (503 Service Unavailable). Top reads CPU and memory from metrics-server; k3s ships it.")}</p><div style="display: flex; gap: var(--by-space-inline-md)"><button class="b primary">${ic("arrow-clockwise")}${t("Retry")}</button><button class="b">${ic("open")}${t("Open metrics-server")}</button><button class="b">${ic("copy")}${t("Copy details")}</button></div></div></div></div>`;
+    }
+    const tile = (label, value, of, pct, extra = "") => `<div class="tile"><span class="l">${label}</span><span class="v">${value}<span class="of"> ${of}</span></span>${pct === null ? extra : meter(pct, label)}</div>`;
+    const tiles = `<div class="tiles">${tile(t("CPU"), nf(1.12, 2), t("of {n} cores", { n: 4 }), 28)}${tile(t("Memory"), "3.10 GiB", t("of {n}", { n: "7.75 GiB" }), 40)}${tile(t("Pods"), "14", t("of {n}", { n: 110 }), 13)}${tile(t("Near a limit"), "1", t("pod over 90%"), null, `<span class="muted">${t("{p}: memory {n}% of its limit", { p: '<span class="mono">db-0</span>', n: 92 })}</span>`)}</div>`;
+    const nodes = `<div class="tsec"><h4>${t("Nodes")} <span class="n">1</span></h4><table class="tbl tight" aria-label="${t("Nodes")}"><thead><tr><th>${t("Name")}</th><th>${t("Status")}</th><th class="sorted">CPU</th><th>${t("CPU of allocatable")}</th><th>${t("Memory")}</th><th>${t("Memory of allocatable")}</th><th>${t("Pods")}</th></tr></thead><tbody>
+      <tr><td>${lnk('<span class="mono">k3s-server</span>')}</td><td>${phase("Ready", "ok")}</td><td class="mono">1120m</td><td>${meter(28, "CPU")}</td><td class="mono">3.10 GiB</td><td>${meter(40, t("Memory"))}</td><td>14 / 110</td></tr></tbody></table></div>`;
+    const rows = TOP_PODS.map(([pod, ns, cpu, cl, mem, ml]) => {
+      const none = `<span class="muted">${t("no limit")}</span>`;
+      if (cpu === null) return `<tr><td>${lnk(`<span class="mono">${pod}</span>`)}</td><td class="muted">${ns}</td><td colspan="4" class="muted">${t("No sample: the container is restarting ({s})", { s: phase("CrashLoopBackOff", "bad") })}</td></tr>`;
+      return `<tr><td>${lnk(`<span class="mono">${pod}</span>`)}</td><td class="muted">${ns}</td><td class="mono">${cpu}m</td><td>${cl ? meter(Math.round((cpu / cl) * 100), "CPU") : none}</td><td class="mono">${mem}Mi</td><td>${ml ? meter(Math.round((mem / ml) * 100), t("Memory")) : none}</td></tr>`;
+    }).join("");
+    const pods = `<div class="tsec grow"><h4>${t("Pods")} <span class="n">12</span><span class="flex"></span><span class="muted" style="font-weight: var(--by-font-weight-regular)">${t("Completed pods have no usage and are left out")}</span></h4><div class="tbl-wrap"><table class="tbl tight" aria-label="${t("Pods")}"><thead><tr><th>${t("Name")}</th><th>${t("Namespace")}</th><th class="sorted">CPU ${ic("arrow-down", "sm")}</th><th>${t("CPU of limit")}</th><th>${t("Memory")}</th><th>${t("Memory of limit")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Search by name")}</span></div><div style="width: 200px">${sel(t("All namespaces"))}</div>${check(t("Containers"), false)}<span class="flex"></span><span class="muted">${t("Sampled at {a} · next in {n} s", { a: "10:52:15", n: 9 })}</span></div>`;
+    return `<div class="pg">${head(title, "", sub, acts)}${bar}<div class="pg-region top">${tiles}${nodes}${pods}</div></div>`;
+  }
+
   // An object tab: head, view tabs, then the view's bar and body.
   function objPage(obj, view, o = {}) {
     const kind = obj === "web" ? "deploy" : ["secret", "svc", "ing", "node"].includes(obj) ? obj : "pod";

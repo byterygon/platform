@@ -17,9 +17,9 @@
 
   <section class="part" id="questions" aria-labelledby="h-questions">
     <div class="part-head">
-      <p class="eyebrow">10 · Open questions</p>
+      <p class="eyebrow">11 · Open questions</p>
       <h2 class="s" id="h-questions">What DOC-21 §8 does not say, each drawn with a default</h2>
-      <p class="lead">Added to DOC-21 §19 as open questions 70 to 85 with this mockup. The frames draw the default; TSK-82 builds it unless Uy Son decides otherwise.</p>
+      <p class="lead">Added to DOC-21 §19 as open questions 70 to 88 with this mockup. The frames draw the default; TSK-82 builds it unless Uy Son decides otherwise.</p>
     </div>
     <ol class="choices" start="70">
       <li><b>How a profile reaches the API server.</b> Drawn as DOC-29's <i>Reached from</i> (the connection tree, TSK-210, not merged), one choice for every context of the kubeconfig. If TSK-82 is built before DOC-29, it is DOC-23's route Select, as the task page says. <span class="tagq">p-sheet</span></li>
@@ -38,6 +38,9 @@
       <li><b>Icons.</b> Fluent stand-ins (cube for pods, box-multiple for deployments, key for secrets, braces for custom resources); the UI picks the ones it vendors. <span class="tagq">all</span></li>
       <li><b>A map of the namespace.</b> Not in DOC-21: a <code>k8s.map { namespace }</code> tab drawing Ingresses → Services → pods in their workloads → nodes with GraphView, built in the browser from the watched lists (no new RPC), live, at most 300 objects. <b>Decided by Uy Son on 2026-12-05: built in TSK-82.</b> <span class="tagq">m-map</span></li>
       <li><b>Links §8.3 does not list.</b> A Service's <i>Routed from</i> (the Ingresses naming it) and a node's pod count (a list by <code>spec.nodeName</code>), both from lists the context already loads. <b>Decided by Uy Son on 2026-12-05: drawn as is.</b> <span class="tagq">o-svc, o-node</span></li>
+      <li><b>The kubeconfig in Monaco.</b> Uy Son, 2026-12-05: every editor is Monaco, and the kubeconfig can be uploaded and edited. Drawn: Monaco (YAML) with Upload file…, Show credentials and Clear; inspect runs as you type and the contexts follow; credential values are masked by a decoration until Show credentials. <span class="tagq">p-sheet</span></li>
+      <li><b>Editing a saved kubeconfig.</b> DOC-21 §3 and DOC-25 §3.4 make it write-only, so a saved profile shows Set with Replace… (the same editor, empty) and Remove. Editing it in place would need the server to send it with credentials replaced by placeholders and merge them back: a change to the write-only rule, for Uy Son. <span class="tagq">p-edit</span></li>
+      <li><b>Top.</b> Uy Son, 2026-12-05: a page with the cluster's top. Drawn: <code>k8s.top { namespace }</code> with CPU and memory of nodes and pods from <code>metrics.k8s.io</code>, polled every 15 s while visible, meters against allocatable and limits, no history or charts (metrics charts stay later). Confirm: snapshot only, and the 15 s poll. <span class="tagq">t-top, t-none</span></li>
     </ol>
   </section>
 </div>

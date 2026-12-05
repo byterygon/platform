@@ -60,6 +60,13 @@
     ["lab", "sidecar-demo", "1/1", "1", "1", "3h11m"],
     ["lab", "web", "3/3", "3", "3", "3h12m"],
   ];
+  // kubectl top pods -A, from metrics.k8s.io: [pod, namespace, cpu m, cpu limit m | null, memory Mi, memory limit Mi | null]; null cpu = no sample yet.
+  const TOP_PODS = [
+    ["web-6d8f9c7b5-2xkqp", "lab", 186, 500, 92, 256], ["traefik-5d45fc8cc9-7xq2l", "kube-system", 142, null, 61, null], ["web-6d8f9c7b5-7hzlm", "lab", 131, 500, 88, 256],
+    ["db-0", "lab", 118, 1000, 472, 512], ["web-6d8f9c7b5-q9wtn", "lab", 97, 500, 85, 256], ["metrics-server-5985cbc9d7-kd8vn", "kube-system", 21, null, 24, null],
+    ["sidecar-demo-7b9c6d5f4-pq8rt", "lab", 18, 200, 47, 128], ["coredns-ccb96694c-wq7nz", "kube-system", 9, null, 19, 170], ["log-agent-x7k2p", "lab", 6, 100, 31, 64],
+    ["local-path-provisioner-5cf85fd84d-2jx9m", "kube-system", 2, null, 12, null], ["svclb-traefik-4b1e3c-h7v2d", "kube-system", 1, null, 1, null], ["crashy-5c7d9f8b6-lmn4x", "lab", null, 100, null, 64],
+  ];
   // The lab's CRD: widgets.lab.example.com, additionalPrinterColumns Size, Colour, Ready.
   const WIDGETS = [["alpha", "small", "teal", "True", "3h13m"], ["beta", "large", "orange", "False", "3h13m"]];
   const SECRET_KEYS = [["username", "3 B", "app", null], ["password", "24 B", "example-password-not-real", null], ["keystore.p12", "2.4 KiB", null, "30 82 09 6c 02 01 03 30 82 09 32 06 09 2a 86 48 86 f7 0d 01 07 01 a0 82 …"]];

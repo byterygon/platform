@@ -10,8 +10,14 @@
   add("connect", "p-sheet", "Add a connection · a pasted kubeconfig lists its contexts (exec plugins off)",
     () => frame({ page: listPage("pods", {}), overlay: profileSheet() }),
     [["Profile", "<p>§8.1: one kubeconfig per profile, kept as a secret on the server. <code>k8s.kubeconfig.inspect</code> parses it without connecting and lists each context with its cluster, server, user, namespace and how it signs in.</p>"],
+     ["Editor", "<p>Monaco (YAML), as every editor in the tool (Uy Son, 2026-12-05; OQ 86): paste, type or <i>Upload file…</i>, then edit in place. Inspect runs as you type (debounced) and the contexts below follow. Credential values (<code>*-data</code>, <code>token</code>, <code>password</code>) are masked by a decoration until <i>Show credentials</i>; the text itself is unchanged.</p>"],
      ["Exec plugin", "<p>prod-eks signs in by running <code>aws</code>. With <i>Allow exec plugins</i> off (the default, OQ 7), the row says connecting will fail and names the program; the profile still saves.</p>"],
      ["Reached from", "<p>Drawn as the connection tree's field (DOC-29, TSK-210, not merged yet). Until DOC-29 lands it is the DOC-23 route Select; OQ 70.</p>"]]);
+  add("connect", "p-edit", "Edit a saved connection · the kubeconfig is write-only: Replace or Remove",
+    () => frame({ page: listPage("pods", {}), overlay: profileSheet({ edit: true }) }),
+    [["Write-only", "<p>DOC-21 §3 and DOC-25 §3.4: a saved secret is never sent back to the browser, so the form shows <i>Set</i> with Replace… and Remove. Replace opens the same Monaco editor, empty, with Upload file….</p>"],
+     ["Contexts", "<p>The list comes from inspecting the saved kubeconfig on the server (names, servers, users, how each signs in; no credential), so ticks and the default stay editable.</p>"],
+     ["Open question", "<p>Editing the saved kubeconfig in place would need the server to send it with credentials replaced by placeholders and merge them back on save. That changes DOC-25's write-only rule, so it is OQ 87 for Uy Son.</p>"]]);
   add("connect", "p-exec", "Add a connection · Allow exec plugins turned on",
     () => frame({ page: listPage("pods", {}), overlay: profileSheet({ exec: true }) }),
     [["Warning", "<p>Turning the switch on names the program and where it runs. The program is looked up on Mightyconsole's server, not in the browser.</p>"]]);
@@ -78,7 +84,18 @@
      ["Selection", "<p>Clicking a node lights its path and dims the rest, and the side pane lists what it is routed from and sends to, with Open and Open YAML. Double-click or Enter opens it; arrow keys move along the edges (GraphView's keyboard).</p>"],
      ["Data", "<p>No new RPC: the browser joins the lists the tab watches (Ingresses, Services, EndpointSlices, pods, nodes), so it stays live. Completed pods are hidden by default. Above 300 objects it asks to narrow with the search or a label selector instead of drawing.</p>"]]);
 
-  // 5 Edit and apply
+  // 5 Top
+  add("top", "t-top", "Top of k3s-lab · nodes and pods by CPU, one pod near its memory limit",
+    () => frame({ tab: "top", page: topPage(), paneOpts: { sel: "top" }, tabs: ["pods", "map", "top"] }),
+    [["What it is", "<p><code>kubectl top</code> in a tab (Uy Son, 2026-12-05; OQ 88): <code>k8s.top { namespace }</code>, opened from the tree's <i>Top</i> under the context and the palette. All namespaces by default; the Select narrows the pods.</p>"],
+     ["Data", "<p>NodeMetrics and PodMetrics of <code>metrics.k8s.io/v1beta1</code>, joined with the nodes' allocatable and the pods' limits from the lists the context already loads. The Metrics API has no watch, so the tab polls every 15 s (metrics-server's window) while it is visible, and Pause stops it.</p>"],
+     ["Numbers", "<p>CPU in millicores and memory in MiB, as kubectl. The meters compare a pod with its limit (amber from 75%, red from 90%); a pod without a limit says so instead of a meter. Containers splits each pod by container.</p>"],
+     ["Not here", "<p>No history and no charts: metrics charts stay later (§8.4, DOC-20). Usage only, no requests or cost.</p>"]]);
+  add("top", "t-none", "Top · the Metrics API does not answer (metrics-server has no ready pod)",
+    () => frame({ tab: "top", page: topPage("none"), paneOpts: { sel: "top" }, tabs: ["pods", "map", "top"] }),
+    [["Error", "<p>The aggregated API answers 503 when metrics-server is down; when <code>metrics.k8s.io</code> is not registered at all, the text says to install metrics-server. Open metrics-server opens its Deployment.</p>"]]);
+
+  // 6 Edit and apply
   add("apply", "y-edit", "YAML · editing (replicas 5, image nginx:1.27.3)",
     () => obj("web", "YAML", { yaml: "edit" }),
     [["Edit", "<p>Edit makes the editor writable. Dry run and review… sends a server-side apply with <code>dryRun</code>.</p>"]]);
@@ -167,11 +184,12 @@
     ["lists", "2 · Resource lists", "kubectl's columns for every kind, live through the watch"],
     ["object", "3 · Object tab", "Overview, YAML and Events of one object"],
     ["map", "4 · Map", "How traffic reaches the pods of a namespace, and where they run"],
-    ["apply", "5 · Edit and apply", "Server-side apply, always after a dry run"],
-    ["actions", "6 · Scale, restart, delete", "Write actions run at once; destructive ones are confirmed"],
-    ["pod", "7 · Logs and terminal", "The LogViewer and the Terminal of packages/ui on a pod"],
-    ["secrets", "8 · Secrets", "Hidden until revealed, and the reveal is audited"],
-    ["states", "9 · Roles and states", "What a viewer and an operator see; loading, errors, refusals"],
+    ["top", "5 · Top", "CPU and memory of the cluster's nodes and pods, as kubectl top"],
+    ["apply", "6 · Edit and apply", "Server-side apply, always after a dry run"],
+    ["actions", "7 · Scale, restart, delete", "Write actions run at once; destructive ones are confirmed"],
+    ["pod", "8 · Logs and terminal", "The LogViewer and the Terminal of packages/ui on a pod"],
+    ["secrets", "9 · Secrets", "Hidden until revealed, and the reveal is audited"],
+    ["states", "10 · Roles and states", "What a viewer and an operator see; loading, errors, refusals"],
   ];
   const params = new URLSearchParams(location.search);
   const read = (k, d) => { try { return localStorage.getItem("tsk82k8s-" + k) ?? d; } catch { return d; } };
