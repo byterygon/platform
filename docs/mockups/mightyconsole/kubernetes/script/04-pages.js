@@ -134,49 +134,87 @@
     </div>`;
   }
 
-  // ---------- Map of a namespace (OQ 84): the node is a board, pods are hexes on it filled to their memory use, traffic is a beam into them ----------
+  // ---------- Map of a namespace (OQ 84): an isometric model of each node; pods are glass prisms filled to their memory use, a Service is a ring of light over its pods ----------
   function mapPage() {
     const tile = (icon) => `<span class="ktile">${ic(icon, "sm")}</span>`;
     const dot = (tone) => `<span class="sdot ${tone}"></span>`;
-    const ring = (ready, want, tone) => { const c = 2 * Math.PI * 6, f = want ? ready / want : 0; return `<svg class="ring ${tone}" x="0" y="0" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" class="trk"/><circle cx="8" cy="8" r="6" class="arc" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 8 8)"/></svg>`; };
     const at2 = (x, y, w, h) => `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px`;
-    const R = 30, HW = Math.sqrt(3) * R;
-    const hexPts = (cx, cy, r) => [-90, -30, 30, 90, 150, 210].map((a) => `${(cx + r * Math.cos((a * Math.PI) / 180)).toFixed(1)},${(cy + r * Math.sin((a * Math.PI) / 180)).toFixed(1)}`).join(" ");
-    // [id, workload, pod suffix, cx, cy, memory % of limit | null, tone, related to the selection]
-    const PODHEX = [["w1", "web", "2xkqp", 404, 160, 36, "ok", true], ["w2", "web", "7hzlm", 404 + HW, 160, 34, "ok", true], ["w3", "web", "q9wtn", 404 + HW / 2, 160 + 1.5 * R, 33, "ok", true],
-      ["sd", "sidecar-demo", "pq8rt", 546, 160, 37, "ok", false], ["la", "log-agent", "x7k2p", 666, 160, 48, "ok", false], ["db", "db", "db-0", 404, 330, 92, "bad", false], ["cr", "crashy", "lmn4x", 546, 330, null, "bad", false]];
-    const hex = ([id, , sfx, cx, cy, mem, tone, hot]) => {
-      const lvl = mem === null ? 0 : mem / 100, top = cy + R - lvl * 2 * R;
-      return `<g class="hx ${tone}${hot ? " hot" : " dim"}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${sfx}${mem === null ? ", " + t("restarting") : ", " + t("memory {n}% of its limit", { n: mem })}`)}">
-        <clipPath id="kc-${id}"><polygon points="${hexPts(cx, cy, R - 2)}"/></clipPath>
-        <polygon points="${hexPts(cx, cy, R)}" class="hxb"/>${mem === null ? "" : `<rect x="${cx - R}" y="${top}" width="${2 * R}" height="${2 * R}" clip-path="url(#kc-${id})" class="hxf"/><path d="M${cx - R} ${top} q ${R / 2} -3 ${R} 0 t ${R} 0" clip-path="url(#kc-${id})" class="hxw"/>`}
-        <text x="${cx}" y="${cy - 2}" class="hxt">${sfx}</text><text x="${cx}" y="${cy + 11}" class="hxp">${mem === null ? "↻ 37" : mem + "%"}</text></g>`;
+    const f1 = (n) => n.toFixed(1);
+    // Isometric projection: x runs to the lower right, y to the lower left, z up (px).
+    const U = 34, C = U * Math.cos(Math.PI / 6), S = U / 2, OX = 430, OY = 180, T = 42, GX = 11.2, GY = 6;
+    const P = (x, y, z = 0) => [OX + (x - y) * C, OY + (x + y) * S - z];
+    const poly = (a, cls) => `<polygon points="${a.map(([x, y]) => `${f1(x)},${f1(y)}`).join(" ")}" class="${cls}"/>`;
+    const quad = (x0, y0, x1, y1, cls) => poly([P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], cls);
+    // A hexagonal prism: faces toward the viewer (l = lit, r = shaded), faces away (b), and the top. A vertex points at the viewer.
+    const HEX = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(((45 + 60 * k) * Math.PI) / 180), Math.sin(((45 + 60 * k) * Math.PI) / 180)]);
+    const prism = (cx, cy, r, z1) => {
+      const g = HEX.map(([a, b]) => [cx + r * a, cy + r * b]), side = { l: [], r: [], b: [] };
+      g.forEach((a, k) => { const b = g[(k + 1) % 6], n = ((75 + 60 * k) * Math.PI) / 180, face = [P(...a), P(...b), P(...b, z1), P(...a, z1)];
+        side[Math.cos(n) + Math.sin(n) < 0.01 ? "b" : Math.cos(n) - Math.sin(n) > 0 ? "r" : "l"].push(face); });
+      return { ...side, top: g.map(([x, y]) => P(x, y, z1)) };
     };
-    const groups = [["web", "Deployment", 3, 3, "ok", 378, 92, true], ["sidecar-demo", "Deployment", 1, 1, "ok", 520, 92], ["log-agent", "DaemonSet", 1, 1, "ok", 640, 92], ["db", "StatefulSet", 1, 1, "ok", 378, 262], ["crashy", "Deployment", 0, 1, "bad", 520, 262]];
-    const glabel = ([name, kind, r, w, tone, x, y, hot]) => `<g class="glab${hot ? "" : " dim"}${tone === "bad" ? " bad" : ""}" transform="translate(${x} ${y})">${ring(r, w, tone)}<text x="21" y="12" class="gn">${name}</text><text x="21" y="25" class="gk">${kind} · ${r}/${w}</text></g>`;
-    const ghosts = [0, 1, 2, 3, 4].map((i) => `<polygon points="${hexPts(392 + i * 26, 458, 12)}" class="ghost"/>`).join("");
+    const solid = (pr, c) => pr.l.map((f) => poly(f, c + "l")).join("") + pr.r.map((f) => poly(f, c + "r")).join("") + poly(pr.top, c + "t");
+    const H = 70, R = 0.6;
+    // [id, workload, pod, x, y, memory % of its limit | null, tone, on the selected path]
+    const PODS = [["w1", "web", "2xkqp", 1.0, 3.1, 36, "ok", true], ["w2", "web", "7hzlm", 2.8, 3.1, 34, "ok", true], ["w3", "web", "q9wtn", 1.9, 4.7, 33, "ok", true],
+      ["sd", "sidecar-demo", "pq8rt", 4.85, 4.3, 37, "ok"], ["la", "log-agent", "x7k2p", 6.65, 4.3, 48, "ok"], ["db", "db", "db-0", 8.45, 4.3, 92, "bad"], ["cr", "crashy", "lmn4x", 10.25, 4.3, null, "bad"]];
+    const GHOSTS = [[0.8, 0.9], [1.7, 0.9], [2.6, 0.9], [3.5, 0.9], [4.4, 0.9]];
+    const pod = ([, , sfx, x, y, mem, tone, hot]) => {
+      const glass = prism(x, y, R, H), [tx, ty] = P(x, y, H);
+      const liquid = mem === null ? "" : solid(prism(x, y, R - 0.07, (H - 2) * mem / 100), "q");
+      return `<g class="pod ${tone}${hot ? " hot" : ""}${mem === null ? " empty" : ""}" role="treeitem" tabindex="-1" aria-label="${at(`Pod ${sfx}, ${mem === null ? t("restarting") : t("memory {n}% of its limit", { n: mem })}`)}">
+        ${glass.b.map((f) => poly(f, "gb")).join("")}${liquid}${glass.l.map((f) => poly(f, "gl")).join("")}${glass.r.map((f) => poly(f, "gr")).join("")}${poly(glass.top, "gt")}
+        <text x="${f1(tx)}" y="${f1(ty + 4)}" class="pp">${mem === null ? "↻ 37" : mem + "%"}</text><text x="${f1(tx)}" y="${f1(ty - 21)}" class="pn">${sfx}</text></g>`;
+    };
+    const ghost = ([x, y]) => `<g class="pghost">${(({ l, r, top }) => [...l, ...r].map((f) => poly(f, "")).join("") + poly(top, ""))(prism(x, y, 0.42, 24))}</g>`;
+    const items = [...PODS.map((p) => [p[3] + p[4], pod(p)]), ...GHOSTS.map((g) => [g[0] + g[1], ghost(g)])].sort((a, b) => a[0] - b[0]).map((a) => a[1]).join("");
 
-    const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
-    const beams = [["kb0", curve(150, 174, 186, 174)], ["kb1", curve(318, 174, 404, 160)], ["kb2", curve(318, 174, 404 + HW, 160)], ["kb3", curve(318, 174, 404 + HW / 2, 160 + 1.5 * R)]];
-    const parts = beams.map(([id], i) => [0, 1].map((k) => `<circle r="2.6" class="kpart"><animateMotion dur="1.8s" begin="-${(k * 0.9 + i * 0.25).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`).join("")).join("");
-    const svg = `<svg class="kedges" aria-hidden="false" role="presentation">
-      <defs><linearGradient id="kbeam" x1="0" x2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs>
-      <path class="kedge warn" d="${curve(150, 198, 186, 248)}"/><path class="kedge warn" d="M318 248 H336"/><circle cx="343" cy="248" r="6" class="kvoid"/><path class="kvoid" d="M339 252 L347 244"/>
-      <path class="kedge dim" d="${curve(318, 330, 404, 330)}"/>
-      ${beams.map(([id, d]) => `<path class="kglow" d="${d}"/><path id="${id}" class="kbeam" d="${d}"/>`).join("")}${parts}
-      ${groups.map(glabel).join("")}${PODHEX.map(hex).join("")}
-      <text x="378" y="432" class="gk">${t("Other namespaces on this node")} · kube-system · ${t("{n} pods", { n: 5 })}</text>${ghosts}
+    // Districts: one patch of ground per workload along the front; its name hangs under the slab's front edge.
+    const DIST = [["web", "Deployment", "3/3", "ok", 0.2, 2.3, 3.8, 5.7, true], ["sidecar-demo", "Deployment", "1/1", "ok", 4.1, 3.3, 5.6, 5.7], ["log-agent", "DaemonSet", "1/1", "ok", 5.9, 3.3, 7.4, 5.7],
+      ["db", "StatefulSet", "1/1", "ok", 7.7, 3.3, 9.2, 5.7], ["crashy", "Deployment", "0/1", "bad", 9.5, 3.3, 11.0, 5.7]];
+    const patch = ([, , , tone, x0, y0, x1, y1, hot]) => quad(x0, y0, x1, y1, `kdist${hot ? " hot" : ""}${tone === "bad" ? " bad" : ""}`);
+    const dlabel = ([name, kind, n, tone, x0, , x1, , hot]) => { const [x, y] = P((x0 + x1) / 2, GY, -T); return `<g class="dlab${hot ? " hot" : ""}"><path d="M${f1(x)} ${f1(y + 3)} v6" class="dtick"/><text x="${f1(x)}" y="${f1(y + 21)}" class="dn">${name}</text><text x="${f1(x)}" y="${f1(y + 34)}" class="dk">${kind} · <tspan class="${tone}">${n}</tspan></text></g>`; };
+
+    // Services: a ring of light over the pods their EndpointSlices name, a column of light down into each.
+    const halo = (cx, cy, r, z, cls) => { const [x, y] = P(cx, cy, z); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(Math.SQRT2 * r * C)}" ry="${f1(Math.SQRT2 * r * S)}" class="${cls}"/>`; };
+    const column = (x, y, z, id) => { const [hx, hy] = P(x, y, z), top = prism(x, y, R, H).top, xs = top.map((p) => p[0]), lo = top.reduce((m, p) => (p[1] > m[1] ? p : m));
+      return poly([[hx - 4, hy], [hx + 4, hy], [Math.max(...xs), P(x, y, H)[1]], lo, [Math.min(...xs), P(x, y, H)[1]]], "kcone") + (id ? `<path id="${id}" class="kray" d="M${f1(hx)} ${f1(hy)} V${f1(P(x, y, H)[1] - 16)}"/>` : ""); };
+    const WEB = [1.9, 3.63, 1.55, 165], DB = [8.45, 4.3, 0.85, 125];
+    const [wx, wy] = P(WEB[0], WEB[1], WEB[3]), wrx = Math.SQRT2 * WEB[2] * C;
+    const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${f1(x1)} ${f1(y1)} C${f1(m)} ${f1(y1)} ${f1(m)} ${f1(y2)} ${f1(x2)} ${f1(y2)}`; };
+    const rays = ["kr0", "kr1", "kr2", "kr3"];
+    const parts = rays.map((id, i) => [0, 1].map((k) => `<circle r="2.6" class="kpart"><animateMotion dur="${i ? 1.2 : 1.8}s" begin="-${f1(k * (i ? 0.6 : 0.9) + i * 0.2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`).join("")).join("");
+    const r0 = P(GX, GY);
+    const svg = `<svg class="kedges" role="presentation">
+      <defs><linearGradient id="kcone" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="c0"/><stop offset="1" class="c1"/></linearGradient>
+        <linearGradient id="kedge" x1="0" x2="1" y1="0" y2="1"><stop offset="0" class="e0"/><stop offset="0.5" class="e1"/><stop offset="1" class="e2"/></linearGradient>
+        <radialGradient id="kpool"><stop offset="0" class="p0"/><stop offset="1" class="p1"/></radialGradient></defs>
+      <ellipse cx="${f1(P(GX / 2, GY / 2)[0])}" cy="${f1(P(GX / 2, GY / 2)[1] + T + 18)}" rx="260" ry="70" class="kshadow"/>
+      ${poly([P(0, GY), P(GX, GY), P(GX, GY, -T), P(0, GY, -T)], "slab-l")}${poly([P(GX, 0), P(GX, GY), P(GX, GY, -T), P(GX, 0, -T)], "slab-r")}${poly([P(0, 0), P(GX, 0), P(GX, GY), P(0, GY)], "slab-t")}
+      ${Array.from({ length: GX - 1 }, (_, i) => i + 1).map((x) => `<line x1="${f1(P(x, 0)[0])}" y1="${f1(P(x, 0)[1])}" x2="${f1(P(x, GY)[0])}" y2="${f1(P(x, GY)[1])}" class="kgrid"/>`).join("")}${Array.from({ length: GY - 1 }, (_, i) => i + 1).map((y) => `<line x1="${f1(P(0, y)[0])}" y1="${f1(P(0, y)[1])}" x2="${f1(P(GX, y)[0])}" y2="${f1(P(GX, y)[1])}" class="kgrid"/>`).join("")}
+      ${poly([P(0, 0), P(GX, 0), P(GX, GY), P(0, GY)], "slab-e")}
+      <text transform="matrix(0.866 -0.5 0 1 ${f1(r0[0] + 12)} ${f1(r0[1] + 14)})" class="engr"><tspan class="nm">k3s-server</tspan><tspan dx="8" class="ok">●</tspan> ${t("Ready")}</text>
+      <text transform="matrix(0.866 -0.5 0 1 ${f1(r0[0] + 12)} ${f1(r0[1] + 27)})" class="engr">CPU <tspan class="v">28%</tspan> · ${t("Memory")} <tspan class="v">40%</tspan></text>
+      <text transform="matrix(0.866 -0.5 0 1 ${f1(r0[0] + 12)} ${f1(r0[1] + 39)})" class="engr"><tspan class="v">14/110</tspan> ${t("pods")} · control-plane</text>
+      ${quad(0.3, 0.35, 4.95, 1.5, "kdist ghost")}${DIST.map(patch).join("")}
+      <ellipse cx="${f1(P(WEB[0], WEB[1])[0])}" cy="${f1(P(WEB[0], WEB[1])[1])}" rx="105" ry="60" class="kpool"/>
+      ${items}
+      ${column(DB[0], DB[1], DB[3])}${halo(...DB, "khalo dim")}
+      ${PODS.filter((p) => p[7]).map((p, i) => column(p[3], p[4], WEB[3], rays[i + 1])).join("")}
+      ${halo(...WEB, "kglowring")}${halo(...WEB, "khalo")}${halo(WEB[0], WEB[1], WEB[2] + 0.18, WEB[3], "kspin")}
+      ${DIST.map(dlabel).join("")}
+      <text x="${f1(P(4.95, 0.35)[0] + 10)}" y="${f1(P(4.95, 0.35)[1] - 36)}" class="dk start">${t("Other namespaces on this node")}</text><text x="${f1(P(4.95, 0.35)[0] + 10)}" y="${f1(P(4.95, 0.35)[1] - 23)}" class="dk start">kube-system · ${t("{n} pods", { n: 5 })}</text>
+      <path class="kedge warn" d="${curve(156, 170, 228, 330)}"/><ellipse cx="190" cy="330" rx="38" ry="22" class="khalo warn"/><path class="kedge warn" d="M190 352 V460"/>
+      <ellipse cx="190" cy="468" rx="30" ry="11" class="kvoidg"/><circle cx="190" cy="468" r="7" class="kvoid"/><path class="kvoid" d="M185.5 472.5 L194.5 463.5"/><text x="190" y="496" class="dk warn">${t("its selector matches no pod")}</text>
+      <path class="kglow" d="${curve(156, 146, wx - wrx, wy)}"/><path id="kr0" class="kbeam" d="${curve(156, 146, wx - wrx, wy)}"/>${parts}
     </svg>`;
 
-    const gate = `<div class="knode gate hot" role="treeitem" tabindex="-1" aria-label="Ingress web" style="${at2(14, 96, 136, 122)}"><div class="kh">${tile("globe")}<span class="kt"><b class="mono">web</b><span class="s">Ingress · traefik</span></span></div><span class="host">${ic("lock-closed", "sm")}<span class="mono">web.lab.example</span></span>
+    const gate = `<div class="knode gate hot" role="treeitem" tabindex="-1" aria-label="Ingress web" style="${at2(16, 70, 140, 122)}"><div class="kh">${tile("globe")}<span class="kt"><b class="mono">web</b><span class="s">Ingress · traefik</span></span></div><span class="host">${ic("lock-closed", "sm")}<span class="mono">web.lab.example</span></span>
       <div class="krule on"><span class="mono">/</span><span class="ar">→</span><span class="mono">web</span></div><div class="krule warn"><span class="mono">/api</span><span class="ar">→</span><span class="mono">report-api</span></div></div>`;
-    const cap = (id, y, name, sub, tone, o = {}) => `<div class="knode cap ${tone}${o.sel ? " sel" : ""}${o.dim ? " dim" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="Service ${name}" style="${at2(186, y, 132, 50)}"><div class="kh">${tile("link")}<span class="kt"><b class="mono">${name}</b><span class="s">${sub}</span></span>${dot(tone)}</div></div>`;
-    const caps = cap("web", 149, "web", t("{n} endpoints", { n: 3 }), "ok", { sel: true }) + cap("api", 223, "report-api", t("no endpoints"), "warn", { dim: true }) + cap("db", 305, "db", t("headless · :5432"), "ok", { dim: true });
-    const bars = [["CPU", 28], [t("Memory"), 40]].map(([l, p]) => `<span class="bm"><span>${l}</span><span class="rbar"><span style="width: ${p}%"></span></span><b>${p}%</b></span>`).join("");
-    const board = `<div class="board" role="group" aria-label="Node k3s-server" style="${at2(352, 40, 410, 470)}"><div class="bh">${tile("server")}<span class="kt"><b class="mono">k3s-server</b><span class="s">Node · control-plane</span></span><span class="ph-ok bst">${dot("ok")}Ready</span></div><div class="bf">${bars}<span class="bm"><span>${t("Pods")}</span><b>14/110</b></span></div></div>`;
-    const lanes = `<span class="klane" style="left: 16px">${t("Ingresses")} <span class="n">1</span></span><span class="klane" style="left: 188px">${t("Services")} <span class="n">3</span></span>`;
-    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span><span class="beamkey"></span>${t("traffic")}</span>
-      <span class="vsep"></span><span class="fillk">${t("Hex fill")}</span><span class="segb"><span class="sel">${t("Memory")}</span><span>CPU</span><span>${t("Off")}</span></span>
+    const cap = (x, y, name, sub, tone, o = {}) => `<div class="knode cap ${tone}${o.sel ? " sel" : ""}${o.dim ? " dim" : ""}" role="treeitem" tabindex="${o.sel ? 0 : -1}" aria-label="Service ${name}" style="${at2(x, y, 136, 46)}"><div class="kh">${tile("link")}<span class="kt"><b class="mono">${name}</b><span class="s">${sub}</span></span>${dot(tone)}</div></div>`;
+    const caps = cap(f1(wx - 68), f1(wy - Math.SQRT2 * WEB[2] * S - 58), "web", t("{n} endpoints", { n: 3 }), "ok", { sel: true }) + cap(20, 362, "report-api", t("no endpoints"), "warn") + cap(f1(P(DB[0], DB[1], DB[3])[0] + 42), f1(P(DB[0], DB[1], DB[3])[1] - 8), "db", t("headless · :5432"), "ok", { dim: true });
+    const dock = `<div class="kdock"><span>${dot("ok")}${t("Ready")}</span><span>${dot("warn")}${t("Needs a look")}</span><span>${dot("bad")}${t("Failing")}</span><span title="${at(t("The glass is the limit, the fill is the use"))}"><span class="glasskey"><span></span></span>${t("limit")}</span><span><span class="beamkey"></span>${t("traffic")}</span>
+      <span class="vsep"></span><span class="segb" role="radiogroup" aria-label="${t("Fill")}"><span class="sel">${t("Memory")}</span><span>CPU</span><span>${t("Off")}</span></span>
       <span class="vsep"></span><button class="b ib" aria-label="${t("Zoom out")}">${ic("subtract")}</button><span class="zoom mono">100%</span><button class="b ib" aria-label="${t("Zoom in")}">${ic("add")}</button><button class="b ib" aria-label="${t("Fit")}">${ic("arrow-reset")}</button></div>`;
 
     const step = (icon, kind, name, sub, last = false) => `<li class="${last ? "last" : ""}">${tile(icon)}<span class="kt"><span class="s">${kind}</span><b class="mono">${name}</b><span class="s">${sub}</span></span></li>`;
@@ -186,7 +224,7 @@
       <p class="note">${ic("info")}${t("Click a node to see its links, double-click or Enter to open it. Arrow keys follow the edges.")}</p></aside>`;
     const bar = `<div class="pg-bar"><div class="in" style="width: 240px">${ic("search")}<span class="t">${t("Find on the map")}</span></div>${check(t("Nodes"), true)}${check(t("ReplicaSets"), false)}${check(t("Completed pods"), false)}<span class="flex"></span><span class="muted">${t("{n} objects · {c} completed pods hidden", { n: 14, c: 2 })}</span></div>`;
     return `<div class="pg">${head(t("Map of {n}", { n: "lab" }) + " " + liveTag(), "", `${t("Ingresses, Services, workloads, pods and nodes of namespace {n}", { n: "<b>lab</b>" })} · ${CTX}`, `<button class="b subtle">${ic("arrow-clockwise")}${t("Refresh")}</button><button class="b ib" aria-label="${t("More")}">${ic("more-horizontal")}</button>`)}${bar}
-      <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "lab" })}">${lanes}${board}${svg}${gate}${caps}${dock}</div>${side}</div>
+      <div class="pg-region" style="flex-direction: row"><div class="kmap" role="tree" aria-label="${t("Map of {n}", { n: "lab" })}">${svg}${gate}${caps}${dock}</div>${side}</div>
       <div class="pg-foot"><span>${t("Built in the browser from the lists this tab watches: Ingresses, Services, EndpointSlices, pods and nodes")}</span><span class="flex"></span><span class="mono muted">resourceVersion 48213</span></div></div>`;
   }
 
