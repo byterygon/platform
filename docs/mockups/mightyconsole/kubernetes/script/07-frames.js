@@ -76,13 +76,14 @@
     [["Events", "<p><code>k8s.events.forObject</code>: type, reason, message, count, first and last seen.</p>"]]);
 
   // 4 Map
-  add("map", "m-map", "Map of lab · Service web selected: its Ingress, its pods and their node light up",
+  add("map", "m-map", "Map of lab · Service web selected: its traffic beams into the three pods of web on k3s-server",
     () => frame({ tab: "map", page: mapPage(), paneOpts: { sel: "map" }, tabs: ["pods", "map"] }),
-    [["What it is", "<p>OQ 84, decided by Uy Son on 2026-12-05: built in TSK-82. One tab per namespace, <code>k8s.map { namespace }</code>, opened from the tree's <i>Map of lab</i>, a Service's or Ingress's <i>Show on the map</i>, and the palette. Columns left to right: Ingresses → Services → pods inside their workload → nodes.</p>"],
-     ["Edges", "<p>Traffic: Ingress → Service from the rules (the path in a pill), Service → workload from its EndpointSlices; the selected path flows (no motion with reduced motion). A Service whose selector matches nothing ends in ∅. <i>Runs on</i>: a short dotted line from each workload into its node, drawn as a rack with its CPU, memory and pods (the numbers of Top). Workloads are cards of pod chips, from the owner references (a ReplicaSet folds into its Deployment unless <i>ReplicaSets</i> is ticked).</p>"],
-     ["Colours", "<p>Each card says its state with a dot, a ready ring and text: amber dashed for needs a look (report-api has no endpoints), red tint for failing (crashy). Colour is never the only sign.</p>"],
-     ["Selection", "<p>Clicking a node lights its path and dims the rest; the side pane traces how traffic reaches it, step by step, with Open and Open YAML. The minimap shows where the view is on a large map. Double-click or Enter opens it; arrow keys move along the edges (GraphView's keyboard).</p>"],
-     ["Data", "<p>No new RPC: the browser joins the lists the tab watches (Ingresses, Services, EndpointSlices, pods, nodes), so it stays live. Completed pods are hidden by default. Above 300 objects it asks to narrow with the search or a label selector instead of drawing.</p>"]]);
+    [["What it is", "<p>OQ 84, decided by Uy Son on 2026-12-05: built in TSK-82. One tab per namespace, <code>k8s.map { namespace }</code>, opened from the tree's <i>Map of lab</i>, a Service's or Ingress's <i>Show on the map</i>, and the palette. Redrawn the same day: the map shows where things run and how traffic gets there.</p>"],
+     ["Where things run", "<p>Each node is a board; its pods are hexes on it, grouped by workload (owner references; a ReplicaSet folds into its Deployment unless <i>ReplicaSets</i> is ticked), each group with its ready ring. Pods of other namespaces on the node are ghost hexes, counted. The board's footer has the node's CPU, memory and pods (the numbers of Top). Several nodes are several boards.</p>"],
+     ["Hex fill", "<p>The level inside a hex is the pod's memory against its limit (or CPU, or off), from <code>metrics.k8s.io</code> as in Top; without metrics-server the hexes are empty and the switch says why. db-0 at 92% is red. A crash-looping pod shows its restarts (↻ 37).</p>"],
+     ["Traffic", "<p>The Ingress lists its rules; each rule leads to its Service, and a Service beams into the very pods its EndpointSlices name. The selected path glows and small particles move along it (none with reduced motion). A Service whose selector matches nothing ends in ∅.</p>"],
+     ["Selection", "<p>Clicking a Service, Ingress, workload or pod lights its path and dims the rest; the side pane traces how traffic reaches it, with Open and Open YAML. Double-click or Enter opens it; arrow keys move along the edges.</p>"],
+     ["Data", "<p>No new RPC for the shape: the browser joins the lists the tab watches (Ingresses, Services, EndpointSlices, pods, nodes) plus Top's metrics poll. Above 300 objects it asks to narrow with the search or a label selector. Beyond today's GraphView: lanes, boards and hexes are this map's own drawing on the same layout code.</p>"]]);
 
   // 5 Top
   add("top", "t-top", "Top of k3s-lab · nodes and pods by CPU, one pod near its memory limit",
